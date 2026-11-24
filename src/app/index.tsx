@@ -1,98 +1,90 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Button } from '@/components/Button';
+import { colors, fontSize, spacing } from '@/constants/theme';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+const HIGHLIGHTS = [
+  { icon: 'chatbubbles-outline', text: 'Get real feedback from people who shoot' },
+  { icon: 'camera-outline', text: 'Phone, mirrorless or DSLR: all gear welcome' },
+  { icon: 'shield-checkmark-outline', text: 'Your name stays on your work' },
+] as const;
+
+// Welcome screen: the first thing a logged-out user sees.
+export default function WelcomeScreen() {
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.hero}>
+        <View style={styles.logo}>
+          <Ionicons name="aperture" size={64} color={colors.accent} />
+        </View>
+        <Text style={styles.name}>Aperture</Text>
+        <Text style={styles.tagline}>A friendly place to share photos and grow as a photographer.</Text>
+      </View>
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+      <View style={styles.highlights}>
+        {HIGHLIGHTS.map((item) => (
+          <View key={item.text} style={styles.highlight}>
+            <Ionicons name={item.icon} size={22} color={colors.accent} />
+            <Text style={styles.highlightText}>{item.text}</Text>
+          </View>
+        ))}
+      </View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      <Button label="Get started" icon="arrow-forward" onPress={() => router.push('/login')} />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    backgroundColor: colors.background,
+    padding: spacing.xl,
+    justifyContent: 'space-between',
   },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
+  hero: {
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    marginTop: spacing.xxl * 2,
+    gap: spacing.md,
   },
-  heroSection: {
+  logo: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.sm,
   },
-  title: {
+  name: {
+    color: colors.text,
+    fontSize: fontSize.display,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  tagline: {
+    color: colors.textMuted,
+    fontSize: fontSize.body,
     textAlign: 'center',
+    lineHeight: 24,
+    maxWidth: 300,
   },
-  code: {
-    textTransform: 'uppercase',
+  highlights: {
+    gap: spacing.lg,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  highlight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  highlightText: {
+    flex: 1,
+    color: colors.text,
+    fontSize: fontSize.body,
   },
 });
