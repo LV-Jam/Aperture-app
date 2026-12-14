@@ -1,8 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { PhotoGrid } from '@/components/PhotoGrid';
-import { ProfileHeader } from '@/components/ProfileHeader';
-import { StateMessage } from '@/components/StateMessage';
+import PhotoGrid from '@/components/PhotoGrid';
+import ProfileHeader from '@/components/ProfileHeader';
+import StateMessage from '@/components/StateMessage';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
 import { goBack } from '@/utils/navigation';

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
+import Avatar from "@/components/Avatar"
 import { colors, fontSize, spacing } from '@/constants/theme';
 import { Post, User } from '@/types/models';
 import { formatCount, timeAgo } from '@/utils/feed';
@@ -28,7 +28,7 @@ const TALLEST_ASPECT_RATIO = 0.8;
 
 // One full-width post in the home feed: author, photo, actions and caption.
 // All data and actions come in through props, so the feed screen stays in charge of state.
-export function FeedPost({
+export default function FeedPost({
   post,
   author,
   likeCount,

@@ -10,7 +10,7 @@ type ChipRowProps<T extends string> = {
 };
 
 // A row of selectable pills, used for the feed filters and the post category picker.
-export function ChipRow<T extends string>({ options, selected, onSelect, wrap }: ChipRowProps<T>) {
+export default function ChipRow<T extends string>({ options, selected, onSelect, wrap }: ChipRowProps<T>) {
   const chips = options.map((option) => {
     const isSelected = option === selected;
     return (

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/Button';
+import Button from '@/components/Button';
 import { colors, fontSize, spacing } from '@/constants/theme';
 
 type StateMessageProps = {
@@ -15,7 +15,7 @@ type StateMessageProps = {
 };
 
 // Used for empty lists, "no results", loading and error screens.
-export function StateMessage({ icon, title, message, actionLabel, onAction, loading }: StateMessageProps) {
+export default function StateMessage({ icon, title, message, actionLabel, onAction, loading }: StateMessageProps) {
   return (
     <View style={styles.container} accessibilityLiveRegion="polite">
       {loading ? (

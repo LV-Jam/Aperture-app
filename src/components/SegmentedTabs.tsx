@@ -18,7 +18,7 @@ type SegmentedTabsProps<T extends string> = {
 
 // A row of tabs with an underline under the selected one.
 // Used on the Profile screen to switch between "Posts" and "Saved".
-export function SegmentedTabs<T extends string>({ options, selected, onSelect }: SegmentedTabsProps<T>) {
+export default function SegmentedTabs<T extends string>({ options, selected, onSelect }: SegmentedTabsProps<T>) {
   return (
     <View style={styles.row} accessibilityRole="tablist">
       {options.map((option) => {

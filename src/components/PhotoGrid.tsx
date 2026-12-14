@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ReactElement } from 'react';
 import { Animated, ScrollViewProps, StyleSheet, View } from 'react-native';
 
-import { PostCard } from '@/components/PostCard';
+import PostCard from '@/components/PostCard';
 import { spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
@@ -37,7 +37,7 @@ function splitIntoColumns(posts: Post[]) {
   return [left, right];
 }
 
-export function PhotoGrid({ posts, header, emptyState, onScroll, topInset = 0 }: PhotoGridProps) {
+export default function PhotoGrid({ posts, header, emptyState, onScroll, topInset = 0 }: PhotoGridProps) {
   const { data, getUser, getLikeCount, toggleLike } = useApp();
   const { showToast } = useToast();
 

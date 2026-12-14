@@ -12,7 +12,7 @@ type HeaderButtonProps = {
 };
 
 // Icon button for the right side of a screen header.
-export function HeaderButton({ icon, label, onPress, color = colors.text }: HeaderButtonProps) {
+export default function HeaderButton({ icon, label, onPress, color = colors.text }: HeaderButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"

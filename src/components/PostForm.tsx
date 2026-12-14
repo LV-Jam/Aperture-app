@@ -4,9 +4,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { ChipRow } from '@/components/ChipRow';
-import { TextField } from '@/components/TextField';
+import Button from '@/components/Button';
+import ChipRow from '@/components/ChipRow';
+import TextField from '@/components/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { getFieldErrors } from '@/schemas/fieldErrors';
 import { postSchema, PostValues } from '@/schemas/postSchema';
@@ -30,7 +30,7 @@ const EMPTY_VALUES = {
 };
 
 // One form for both creating and editing a post.
-export function PostForm({ initialValues, initialAspectRatio = 1, submitLabel, onSubmit, onCancel }: PostFormProps) {
+export default function PostForm({ initialValues, initialAspectRatio = 1, submitLabel, onSubmit, onCancel }: PostFormProps) {
   const [values, setValues] = useState(initialValues ?? EMPTY_VALUES);
   const [aspectRatio, setAspectRatio] = useState(initialAspectRatio);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -76,7 +76,7 @@ export function PostForm({ initialValues, initialAspectRatio = 1, submitLabel, o
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"

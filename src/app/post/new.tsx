@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 
-import { PostForm } from '@/components/PostForm';
+import PostForm from '@/components/PostForm';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
 import { PostValues } from '@/schemas/postSchema';

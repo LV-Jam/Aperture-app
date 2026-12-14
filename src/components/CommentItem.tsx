@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
+import Avatar from "@/components/Avatar"
 import { colors, fontSize, spacing } from '@/constants/theme';
 import { Comment, User } from '@/types/models';
 import { timeAgo } from '@/utils/feed';
@@ -11,7 +11,7 @@ type CommentItemProps = {
   onPressAuthor: (userId: string) => void;
 };
 
-export function CommentItem({ comment, author, onPressAuthor }: CommentItemProps) {
+export default function CommentItem({ comment, author, onPressAuthor }: CommentItemProps) {
   return (
     <View style={styles.row}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Open ${author.name}'s profile`} onPress={() => onPressAuthor(author.id)}>

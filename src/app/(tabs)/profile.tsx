@@ -1,26 +1,26 @@
-import { router, useNavigation } from 'expo-router';
-import { useLayoutEffect, useState } from 'react';
-import { View } from 'react-native';
+import { router, useNavigation } from "expo-router";
+import { useLayoutEffect, useState } from "react";
+import { View } from "react-native";
 
-import { HeaderButton } from '@/components/HeaderButton';
-import { PhotoGrid } from '@/components/PhotoGrid';
-import { ProfileHeader } from '@/components/ProfileHeader';
-import { SegmentedTabs, SegmentOption } from '@/components/SegmentedTabs';
-import { StateMessage } from '@/components/StateMessage';
-import { useApp } from '@/context/AppContext';
+import HeaderButton from "@/components/HeaderButton";
+import PhotoGrid from "@/components/PhotoGrid";
+import ProfileHeader from "@/components/ProfileHeader";
+import SegmentedTabs, { SegmentOption } from "@/components/SegmentedTabs";
+import StateMessage from "@/components/StateMessage";
+import { useApp } from "@/context/AppContext";
 
-type ProfileSection = 'posts' | 'saved';
+type ProfileSection = "posts" | "saved";
 
 const SECTIONS: SegmentOption<ProfileSection>[] = [
-  { key: 'posts', label: 'My posts', icon: 'grid-outline' },
-  { key: 'saved', label: 'Saved', icon: 'bookmark-outline' },
+  { key: "posts", label: "My posts", icon: "grid-outline" },
+  { key: "saved", label: "Saved", icon: "bookmark-outline" },
 ];
 
 export default function ProfileScreen() {
   const { data, currentUser, getFollowerCount } = useApp();
   const navigation = useNavigation();
 
-  const [section, setSection] = useState<ProfileSection>('posts');
+  const [section, setSection] = useState<ProfileSection>("posts");
 
   const myPosts = data.posts
     .filter((post) => post.authorId === currentUser.id)
@@ -35,7 +35,13 @@ export default function ProfileScreen() {
   // Settings button in the header (profile details, photo, tips tour and logout).
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => <HeaderButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />,
+      headerRight: () => (
+        <HeaderButton
+          icon="settings-outline"
+          label="Settings"
+          onPress={() => router.push("/settings")}
+        />
+      ),
     });
   });
 
@@ -48,11 +54,15 @@ export default function ProfileScreen() {
         followingCount={data.followingUserIds.length}
         isOwnProfile
       />
-      <SegmentedTabs options={SECTIONS} selected={section} onSelect={setSection} />
+      <SegmentedTabs
+        options={SECTIONS}
+        selected={section}
+        onSelect={setSection}
+      />
     </View>
   );
 
-  if (section === 'saved') {
+  if (section === "saved") {
     return (
       <PhotoGrid
         posts={savedPosts}
@@ -63,7 +73,7 @@ export default function ProfileScreen() {
             title="Nothing saved yet"
             message="Tap the bookmark on any photo to keep it here for inspiration."
             actionLabel="Browse the feed"
-            onAction={() => router.navigate('/')}
+            onAction={() => router.navigate("/")}
           />
         }
       />
@@ -80,7 +90,7 @@ export default function ProfileScreen() {
           title="You have not posted yet"
           message="Share your first photo and get feedback from the community."
           actionLabel="Share a photo"
-          onAction={() => router.push('/post/new')}
+          onAction={() => router.push("/post/new")}
         />
       }
     />

@@ -17,7 +17,7 @@ type PostCardProps = {
 
 // One photo tile in a grid. It gets all its data and actions through props,
 // so the Feed, Saved and Profile screens can all reuse it.
-export function PostCard({ post, author, likeCount, isLiked, onPress, onToggleLike }: PostCardProps) {
+export default function PostCard({ post, author, likeCount, isLiked, onPress, onToggleLike }: PostCardProps) {
   // The photo and the like button are two separate buttons side by side,
   // because a button inside another button does not work on every platform.
   return (

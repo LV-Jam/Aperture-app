@@ -9,7 +9,7 @@ type TextFieldProps = TextInputProps & {
 };
 
 // A labelled input that shows its validation error underneath.
-export function TextField({ label, error, hint, style, multiline, ...inputProps }: TextFieldProps) {
+export default function TextField({ label, error, hint, style, multiline, ...inputProps }: TextFieldProps) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>

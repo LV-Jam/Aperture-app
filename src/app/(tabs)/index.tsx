@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { FlatList, StyleSheet, Text } from 'react-native';
 
-import { FeedPost } from '@/components/FeedPost';
-import { StateMessage } from '@/components/StateMessage';
+import FeedPost from '@/components/FeedPost';
+import StateMessage from '@/components/StateMessage';
 import { colors, fontSize, spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';

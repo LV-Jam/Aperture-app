@@ -16,7 +16,7 @@ type ButtonProps = {
   small?: boolean;
 };
 
-export function Button({ label, onPress, variant = 'primary', icon, loading, disabled, small }: ButtonProps) {
+export default function Button({ label, onPress, variant = 'primary', icon, loading, disabled, small }: ButtonProps) {
   const isDisabled = disabled || loading;
   const textColor = variantText[variant];
 

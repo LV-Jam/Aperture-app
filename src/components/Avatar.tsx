@@ -11,7 +11,7 @@ type AvatarProps = {
 };
 
 // The user's profile photo, or a coloured circle with their initials when they have none.
-export function Avatar({ user, size = 36, ring }: AvatarProps) {
+export default function Avatar({ user, size = 36, ring }: AvatarProps) {
   const initials = user.name
     .split(' ')
     .map((part) => part[0])

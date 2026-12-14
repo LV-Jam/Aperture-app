@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { ChipRow } from '@/components/ChipRow';
-import { PhotoGrid } from '@/components/PhotoGrid';
-import { SearchBar } from '@/components/SearchBar';
-import { StateMessage } from '@/components/StateMessage';
+import ChipRow from '@/components/ChipRow';
+import PhotoGrid from '@/components/PhotoGrid';
+import SearchBar from '@/components/SearchBar';
+import StateMessage from '@/components/StateMessage';
 import { colors, fontSize, spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { CATEGORIES } from '@/types/models';
@@ -18,13 +18,6 @@ const FILTERS: FeedFilter[] = ['All', 'Following', ...CATEGORIES];
 // and brings it back as soon as the user scrolls up.
 function createSearchBarAnimation() {
   const scrollY = new Animated.Value(0);
-
-  // Ignore the "bounce" past the top on iOS (negative scroll values).
-  const scrollYFromTop = scrollY.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 1],
-    extrapolateLeft: 'clamp',
-  });
 
   // Copies the scroll position into scrollY on every scroll event.
   const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {

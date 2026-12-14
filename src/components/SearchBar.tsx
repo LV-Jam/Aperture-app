@@ -10,7 +10,7 @@ type SearchBarProps = {
   autoFocus?: boolean; // open the keyboard as soon as the bar appears
 };
 
-export function SearchBar({ value, onChangeText, placeholder = 'Search', autoFocus }: SearchBarProps) {
+export default function SearchBar({ value, onChangeText, placeholder = 'Search', autoFocus }: SearchBarProps) {
   return (
     <View style={styles.bar}>
       <Ionicons name="search" size={18} color={colors.textMuted} />

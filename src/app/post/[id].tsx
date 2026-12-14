@@ -4,11 +4,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
-import { CommentItem } from '@/components/CommentItem';
-import { StateMessage } from '@/components/StateMessage';
-import { TextField } from '@/components/TextField';
+import Avatar from '@/components/Avatar';
+import Button from '@/components/Button';
+import CommentItem from '@/components/CommentItem';
+import StateMessage from '@/components/StateMessage';
+import TextField from '@/components/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
@@ -107,7 +107,7 @@ export default function PostDetailsScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={90}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Image
           source={{ uri: post.imageUri }}

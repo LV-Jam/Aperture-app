@@ -3,9 +3,9 @@ import { router, Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar } from '@/components/Avatar';
-import { TabIcon } from '@/components/TabIcon';
-import { TipsTour } from '@/components/TipsTour';
+import Avatar from '@/components/Avatar';
+import TabIcon from '@/components/TabIcon';
+import TipsTour from '@/components/TipsTour';
 import { colors } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 

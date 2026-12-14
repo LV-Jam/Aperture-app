@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button } from '@/components/Button';
+import Button from '@/components/Button';
 import { colors, fontSize, spacing } from '@/constants/theme';
 
 const HIGHLIGHTS = [

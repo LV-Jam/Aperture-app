@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ComponentProps, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/Button';
+import Button from '@/components/Button';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 
 type Tip = {
@@ -45,7 +45,7 @@ type TipsTourProps = {
 };
 
 // A short step-by-step introduction shown to new users.
-export function TipsTour({ visible, onFinish }: TipsTourProps) {
+export default function TipsTour({ visible, onFinish }: TipsTourProps) {
   const [step, setStep] = useState(0);
 
   const tip = TIPS[step];

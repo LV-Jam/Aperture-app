@@ -11,7 +11,7 @@ type ToastProps = {
   kind: ToastKind;
 };
 
-export function Toast({ text, kind }: ToastProps) {
+export default function Toast({ text, kind }: ToastProps) {
   const insets = useSafeAreaInsets();
   const isError = kind === 'error';
 

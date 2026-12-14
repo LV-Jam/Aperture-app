@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { PostForm } from '@/components/PostForm';
-import { StateMessage } from '@/components/StateMessage';
+import PostForm from '@/components/PostForm';
+import StateMessage from '@/components/StateMessage';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
 import { PostValues } from '@/schemas/postSchema';

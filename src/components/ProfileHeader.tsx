@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
+import Avatar from '@/components/Avatar';
+import Button from '@/components/Button';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { User } from '@/types/models';
 import { formatCount } from '@/utils/feed';
@@ -17,7 +17,7 @@ type ProfileHeaderProps = {
 };
 
 // Top of a profile. Shows a Follow button on other photographers' profiles.
-export function ProfileHeader({
+export default function ProfileHeader({
   user,
   postCount,
   followerCount,

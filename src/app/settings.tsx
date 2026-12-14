@@ -2,10 +2,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
-import { ChipRow } from '@/components/ChipRow';
-import { TextField } from '@/components/TextField';
+import Avatar from '@/components/Avatar';
+import Button from '@/components/Button';
+import ChipRow from '@/components/ChipRow';
+import TextField from '@/components/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
@@ -92,7 +92,7 @@ export default function SettingsScreen() {
   const previewUser = { ...currentUser, name: values.name || currentUser.name, avatarUri: values.avatarUri || undefined };
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Profile photo */}
         <View style={styles.photoSection}>

@@ -10,7 +10,7 @@ type TabIconProps = {
 
 // Wraps a tab bar icon and puts a small yellow dot under it when its tab is open,
 // so every tab shows "you are here" the same way.
-export function TabIcon({ focused, children }: TabIconProps) {
+export default function TabIcon({ focused, children }: TabIconProps) {
   return (
     <View style={styles.wrapper}>
       {children}
