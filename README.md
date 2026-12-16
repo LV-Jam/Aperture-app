@@ -68,6 +68,4 @@ AI tools were used to explain concepts and help understand and correct errors. A
 
 ## Submission commit
 
-Update this value to the commit hash of the final submitted repository version before creating the ZIP:
-
-`Pending: add final submission commit hash`
+To be updated:
