@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { Toast, ToastKind } from '@/components/Toast';
+import Toast, { ToastKind } from '@/components/Toast';
 
 type ToastMessage = { id: number; text: string; kind: ToastKind };
 
