@@ -68,4 +68,4 @@ AI tools were used to explain concepts and help understand and correct errors. A
 
 ## Submission commit
 
-To be updated:
+[Phase 1](https://github.com/LV-Jam/Aperture-app/tree/6cf9a8f5d0a5c051a7d2a258a865110572336b5a)
