@@ -28,7 +28,7 @@ function RootNavigator() {
   if (isLoading) {
     return (
       <View style={styles.center}>
-        <StateMessage loading title="Loading your photos…" />
+        <StateMessage loading title="Loading Aperture…" />
       </View>
     );
   }
@@ -61,6 +61,8 @@ function RootNavigator() {
       <Stack.Protected guard={!isLoggedIn}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ title: 'Log in', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="sign-up" options={{ title: 'Create account', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="reset-password" options={{ title: 'Reset password', headerBackTitle: 'Back' }} />
       </Stack.Protected>
 
       {/* Only reachable when logged in. */}
@@ -71,6 +73,7 @@ function RootNavigator() {
         <Stack.Screen name="post/edit/[id]" options={{ title: 'Edit post', presentation: 'modal' }} />
         <Stack.Screen name="user/[id]" options={{ title: 'Photographer', headerBackTitle: 'Back' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
+        <Stack.Screen name="change-password" options={{ title: 'Change password', headerBackTitle: 'Back' }} />
       </Stack.Protected>
     </Stack>
   );

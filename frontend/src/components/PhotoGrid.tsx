@@ -38,7 +38,7 @@ function splitIntoColumns(posts: Post[]) {
 }
 
 export default function PhotoGrid({ posts, header, emptyState, onScroll, topInset = 0 }: PhotoGridProps) {
-  const { data, getUser, getLikeCount, toggleLike } = useApp();
+  const { data, getUser, getLikeCount, toggleLike, getActionError } = useApp();
   const { showToast } = useToast();
 
   function openPost(postId: string) {
@@ -47,10 +47,11 @@ export default function PhotoGrid({ posts, header, emptyState, onScroll, topInse
 
   async function handleToggleLike(postId: string) {
     const saved = await toggleLike(postId);
-    if (!saved) showToast('Could not save your like. Try again.', 'error');
+    if (!saved) showToast(getActionError(), 'error');
   }
 
-  const columns = splitIntoColumns(posts);
+  const livePosts = posts.map((post) => data.posts.find((item) => item.id === post.id) ?? post);
+  const columns = splitIntoColumns(livePosts);
 
   return (
     <Animated.ScrollView
@@ -59,7 +60,7 @@ export default function PhotoGrid({ posts, header, emptyState, onScroll, topInse
       onScroll={onScroll}
       scrollEventThrottle={16}>
       {header}
-      {posts.length === 0 ? (
+      {livePosts.length === 0 ? (
         emptyState
       ) : (
         <View style={styles.columns}>
@@ -71,7 +72,7 @@ export default function PhotoGrid({ posts, header, emptyState, onScroll, topInse
                   post={post}
                   author={getUser(post.authorId)}
                   likeCount={getLikeCount(post)}
-                  isLiked={data.likedPostIds.includes(post.id)}
+                  isLiked={!!post.isLiked || data.likedPostIds.includes(post.id)}
                   onPress={openPost}
                   onToggleLike={handleToggleLike}
                 />

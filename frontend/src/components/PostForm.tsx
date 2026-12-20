@@ -18,6 +18,7 @@ type PostFormProps = {
   submitLabel: string;
   // Returns true when the post was saved, so the form knows whether to show an error.
   onSubmit: (values: PostValues, aspectRatio: number) => Promise<boolean>;
+  getSubmitError?: () => string;
   onCancel: () => void;
 };
 
@@ -30,7 +31,7 @@ const EMPTY_VALUES = {
 };
 
 // One form for both creating and editing a post.
-export default function PostForm({ initialValues, initialAspectRatio = 1, submitLabel, onSubmit, onCancel }: PostFormProps) {
+export default function PostForm({ initialValues, initialAspectRatio = 1, submitLabel, onSubmit, onCancel, getSubmitError }: PostFormProps) {
   const [values, setValues] = useState(initialValues ?? EMPTY_VALUES);
   const [aspectRatio, setAspectRatio] = useState(initialAspectRatio);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -72,7 +73,7 @@ export default function PostForm({ initialValues, initialAspectRatio = 1, submit
     setSubmitting(true);
     const saved = await onSubmit(result.data, aspectRatio);
     setSubmitting(false);
-    if (!saved) setSubmitError('Your post could not be saved. Please try again.');
+    if (!saved) setSubmitError(getSubmitError?.() || 'Your post could not be saved. Please try again.');
   }
 
   return (

@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 
 import PhotoGrid from '@/components/PhotoGrid';
 import ProfileHeader from '@/components/ProfileHeader';
@@ -10,10 +11,19 @@ import { goBack } from '@/utils/navigation';
 // Another photographer's profile.
 export default function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, getUser, getFollowerCount, toggleFollow } = useApp();
+  const { getUser, getFollowerCount, toggleFollow, loadUser, loadUserPosts, isFollowing, getActionError } = useApp();
   const { showToast } = useToast();
 
-  const user = getUser(id);
+  const [user, setUser] = useState(getUser(id));
+  const [posts, setPosts] = useState<import('@/types/models').Post[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    Promise.all([loadUser(id), loadUserPosts(id)])
+      .then(([profile, items]) => { if (active) { setUser(profile); setPosts(items); } })
+      .catch((issue) => { if (active) setError(issue instanceof Error ? issue.message : 'Could not load this profile.'); });
+    return () => { active = false; };
+  }, [id, loadUser, loadUserPosts]);
 
   if (!user) {
     return (
@@ -26,17 +36,22 @@ export default function UserProfileScreen() {
     );
   }
 
-  const posts = data.posts
-    .filter((post) => post.authorId === user.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const isFollowing = data.followingUserIds.includes(user.id);
+  const following = isFollowing(user.id);
 
   async function handleFollow() {
     const saved = await toggleFollow(user!.id);
-    if (!saved) showToast('Could not update who you follow.', 'error');
-    else showToast(isFollowing ? `Unfollowed ${user!.name}` : `Following ${user!.name}`);
+    if (!saved) showToast(getActionError(), 'error');
+    else {
+      setUser((current) => current ? {
+        ...current,
+        isFollowing: !following,
+        followerCount: Math.max(0, current.followerCount + (following ? -1 : 1)),
+      } : current);
+      showToast(following ? `Unfollowed ${user!.name}` : `Following ${user!.name}`);
+    }
   }
 
+  if (error) return <StateMessage icon="cloud-offline-outline" title="Could not load profile" message={error} actionLabel="Go back" onAction={goBack} />;
   return (
     <>
       <Stack.Screen options={{ title: user.name }} />
@@ -48,7 +63,7 @@ export default function UserProfileScreen() {
             postCount={posts.length}
             followerCount={getFollowerCount(user)}
             isOwnProfile={false}
-            isFollowing={isFollowing}
+            isFollowing={following}
             onToggleFollow={handleFollow}
           />
         }

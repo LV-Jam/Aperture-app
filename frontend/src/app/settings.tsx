@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -17,7 +18,7 @@ import { goBack } from '@/utils/navigation';
 
 // Profile settings: photo, name, username, bio, level and gear, plus the tips tour and logout.
 export default function SettingsScreen() {
-  const { currentUser, updateProfile, startTour, logout } = useApp();
+  const { currentUser, updateProfile, startTour, logout, getActionError } = useApp();
   const { showToast } = useToast();
 
   // The form starts with the current profile and only saves when "Save changes" is pressed.
@@ -66,7 +67,7 @@ export default function SettingsScreen() {
       showToast('Profile saved');
       goBack();
     } else {
-      showToast('Could not save your profile. Try again.', 'error');
+      showToast(getActionError(), 'error');
     }
   }
 
@@ -83,7 +84,7 @@ export default function SettingsScreen() {
       onConfirm: async () => {
         // Clearing the session makes the root layout show the welcome screen again.
         const done = await logout();
-        if (!done) showToast('Could not log out. Try again.', 'error');
+        if (!done) showToast(getActionError(), 'error');
       },
     });
   }
@@ -157,6 +158,7 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>More</Text>
           <Button label="Show tips tour" icon="help-circle-outline" variant="secondary" onPress={handleShowTips} />
+          <Button label="Change password" icon="lock-closed-outline" variant="secondary" onPress={() => router.push('/change-password' as never)} />
           <Button label="Log out" icon="log-out-outline" variant="danger" onPress={handleLogout} />
         </View>
       </ScrollView>

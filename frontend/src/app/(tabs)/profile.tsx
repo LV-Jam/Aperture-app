@@ -1,6 +1,6 @@
-import { router, useNavigation } from "expo-router";
-import { useLayoutEffect, useState } from "react";
-import { View } from "react-native";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { View, Text } from "react-native";
 
 import HeaderButton from "@/components/HeaderButton";
 import PhotoGrid from "@/components/PhotoGrid";
@@ -8,6 +8,8 @@ import ProfileHeader from "@/components/ProfileHeader";
 import SegmentedTabs, { SegmentOption } from "@/components/SegmentedTabs";
 import StateMessage from "@/components/StateMessage";
 import { useApp } from "@/context/AppContext";
+import { Post } from "@/types/models";
+import { colors, fontSize } from "@/constants/theme";
 
 type ProfileSection = "posts" | "saved";
 
@@ -17,20 +19,28 @@ const SECTIONS: SegmentOption<ProfileSection>[] = [
 ];
 
 export default function ProfileScreen() {
-  const { data, currentUser, getFollowerCount } = useApp();
+  const { data, currentUser, getFollowerCount, loadUserPosts, loadSavedPosts } = useApp();
   const navigation = useNavigation();
 
   const [section, setSection] = useState<ProfileSection>("posts");
+  const [myPosts, setMyPosts] = useState<Post[]>([]);
+  const [savedPosts, setSavedPosts] = useState<Post[]>([]);
+  const [loadError, setLoadError] = useState("");
 
-  const myPosts = data.posts
-    .filter((post) => post.authorId === currentUser.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  // Newest save first.
-  const savedPosts = [...data.savedPostIds]
-    .reverse()
-    .map((postId) => data.posts.find((post) => post.id === postId))
-    .filter((post) => post !== undefined);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    Promise.all([loadUserPosts(currentUser.id), loadSavedPosts()])
+      .then(([posts, saved]) => { if (active) { setMyPosts(posts); setSavedPosts(saved); setLoadError(""); } })
+      .catch((error) => { if (active) setLoadError(error instanceof Error ? error.message : 'Could not load your profile.'); });
+    return () => { active = false; };
+  }, [currentUser.id, loadUserPosts, loadSavedPosts]));
+  useEffect(() => {
+    if (section !== "saved") return;
+    loadSavedPosts().then((posts) => { setSavedPosts(posts); setLoadError(""); })
+      .catch((error) => setLoadError(error instanceof Error ? error.message : 'Could not load saved photos.'));
+  }, [section, loadSavedPosts]);
+  const visibleMyPosts = myPosts.filter((post) => data.posts.some((item) => item.id === post.id));
+  const visibleSavedPosts = savedPosts.filter((post) => data.savedPostIds.includes(post.id));
 
   // Settings button in the header (profile details, photo, tips tour and logout).
   useLayoutEffect(() => {
@@ -49,9 +59,9 @@ export default function ProfileScreen() {
     <View>
       <ProfileHeader
         user={currentUser}
-        postCount={myPosts.length}
+        postCount={visibleMyPosts.length}
         followerCount={getFollowerCount(currentUser)}
-        followingCount={data.followingUserIds.length}
+        followingCount={currentUser.followingCount ?? data.followingUserIds.length}
         isOwnProfile
       />
       <SegmentedTabs
@@ -62,10 +72,12 @@ export default function ProfileScreen() {
     </View>
   );
 
+  if (loadError) return <View style={{ padding: 24 }}><Text style={{ color: colors.danger, fontSize: fontSize.small }}>{loadError}</Text></View>;
+
   if (section === "saved") {
     return (
       <PhotoGrid
-        posts={savedPosts}
+        posts={visibleSavedPosts}
         header={header}
         emptyState={
           <StateMessage
@@ -82,7 +94,7 @@ export default function ProfileScreen() {
 
   return (
     <PhotoGrid
-      posts={myPosts}
+      posts={visibleMyPosts}
       header={header}
       emptyState={
         <StateMessage

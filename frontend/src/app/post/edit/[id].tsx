@@ -9,7 +9,7 @@ import { goBack } from '@/utils/navigation';
 
 export default function EditPostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { currentUser, getPost, updatePost } = useApp();
+  const { currentUser, getPost, updatePost, getActionError } = useApp();
   const { showToast } = useToast();
 
   const post = getPost(id);
@@ -48,6 +48,7 @@ export default function EditPostScreen() {
       submitLabel="Save"
       onSubmit={handleSubmit}
       onCancel={goBack}
+      getSubmitError={getActionError}
     />
   );
 }

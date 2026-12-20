@@ -1,42 +1,42 @@
-import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { MOCK_ACCOUNTS } from '@/data/credentials';
-import { CURRENT_USER_ID, MOCK_USERS } from '@/data/mockUsers';
+import { ApiError, api, uploadImage } from '@/api/client';
 import { PostValues } from '@/schemas/postSchema';
 import { ProfileValues } from '@/schemas/profileSchema';
-import {
-  clearSession,
-  loadAppData,
-  loadSession,
-  loadTourSeen,
-  saveAppData,
-  saveSession,
-  saveTourSeen,
-} from '@/storage/appStorage';
-import { deletePhoto, keepPhoto } from '@/storage/photoStorage';
-import { AppData, Comment, Post, Session, User } from '@/types/models';
+import { clearSession, loadSession, loadTourSeen, saveSession, saveTourSeen } from '@/storage/appStorage';
+import { AppData, Category, Comment, Post, Session, User } from '@/types/models';
 
-export type LoginResult = 'ok' | 'wrong-credentials' | 'error';
+export type FeedFilter = 'All' | 'Following' | Category;
 
 type AppContextValue = {
-  // state
   isLoading: boolean;
   loadError: string | null;
   session: Session | null;
   data: AppData;
   currentUser: User;
-  isTourVisible: boolean; // the tips tour for new users
-  // lookups
+  isTourVisible: boolean;
   getUser: (userId: string) => User | undefined;
   getPost: (postId: string) => Post | undefined;
   getLikeCount: (post: Post) => number;
   getFollowerCount: (user: User) => number;
-  // actions (each one returns true when it was saved)
+  getActionError: () => string;
   retryLoad: () => void;
   startTour: () => void;
   finishTour: () => void;
-  login: (email: string, password: string) => Promise<LoginResult>;
+  signUp: (values: { email: string; password: string; name: string; handle: string }) => Promise<void>;
+  requestLogin: (email: string, password: string) => Promise<void>;
+  verifyLogin: (email: string, otp: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  confirmPasswordReset: (email: string, otp: string, newPassword: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<boolean>;
+  loadPosts: (filter?: FeedFilter, query?: string) => Promise<Post[]>;
+  loadPost: (postId: string) => Promise<Post>;
+  loadComments: (postId: string) => Promise<Comment[]>;
+  loadUser: (userId: string) => Promise<User>;
+  loadUserPosts: (userId: string) => Promise<Post[]>;
+  loadSavedPosts: () => Promise<Post[]>;
+  isFollowing: (userId: string) => boolean;
   addPost: (values: PostValues, aspectRatio: number) => Promise<Post | null>;
   updatePost: (postId: string, values: PostValues, aspectRatio: number) => Promise<boolean>;
   deletePost: (postId: string) => Promise<boolean>;
@@ -44,268 +44,458 @@ type AppContextValue = {
   toggleSave: (postId: string) => Promise<boolean>;
   toggleFollow: (userId: string) => Promise<boolean>;
   addComment: (postId: string, text: string) => Promise<boolean>;
+  deleteComment: (postId: string, commentId: string) => Promise<boolean>;
   updateProfile: (values: ProfileValues) => Promise<boolean>;
 };
 
+const EMPTY_USER: User = {
+  id: '',
+  name: '',
+  handle: '',
+  avatarColor: '#FFE100',
+  bio: '',
+  level: 'Learner',
+  gear: '',
+  followerCount: 0,
+  followingCount: 0,
+  postCount: 0,
+};
 const EMPTY_DATA: AppData = {
-  profile: MOCK_USERS.find((user) => user.id === CURRENT_USER_ID)!,
+  profile: EMPTY_USER,
   posts: [],
   comments: [],
   likedPostIds: [],
   savedPostIds: [],
   followingUserIds: [],
 };
-
 const AppContext = createContext<AppContextValue | null>(null);
 
-// Adds the id if missing, removes it if present.
-function toggleId(ids: string[], id: string) {
-  return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id];
+function asUser(value: Partial<User> & { id: string }): User {
+  return {
+    ...EMPTY_USER,
+    ...value,
+    avatarColor: value.avatarColor || '#FFE100',
+    avatarUri: value.avatarUri || undefined,
+  };
 }
 
-function createId(prefix: string) {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+function asPost(value: Post & { _count?: { likes?: number; comments?: number } }): Post {
+  return {
+    ...value,
+    baseLikeCount: value.baseLikeCount ?? value._count?.likes ?? 0,
+    commentCount: value.commentCount ?? value._count?.comments ?? 0,
+    isLiked: value.isLiked ?? false,
+    isSaved: value.isSaved ?? false,
+    author: value.author ? asUser(value.author) : undefined,
+  };
 }
 
-// Holds all app data in one place and shares it with every screen.
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [data, setData] = useState<AppData>(EMPTY_DATA);
+  const [users, setUsers] = useState<User[]>([]);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isTourVisible, setTourVisible] = useState(false);
-
-  // Always points at the newest data, so quick taps in a row build on each other.
+  const sessionRef = useRef<Session | null>(null);
   const dataRef = useRef<AppData>(EMPTY_DATA);
+  const lastActionError = useRef('The request failed. Please try again.');
 
-  // Restore saved data and the login session when the app starts.
+  function setAppData(next: AppData) {
+    dataRef.current = next;
+    setData(next);
+  }
+
+  const expireSession = useCallback(() => {
+    sessionRef.current = null;
+    setSession(null);
+    setUsers([]);
+    setAppData(EMPTY_DATA);
+    clearSession().catch(() => {});
+  }, []);
+
+  const onUnauthorized = useCallback(() => expireSession(), [expireSession]);
+
+  function token() {
+    const active = sessionRef.current;
+    if (!active?.accessToken) throw new Error('Your session has ended. Please sign in again.');
+    return active.accessToken;
+  }
+
+  function rememberError(error: unknown) {
+    lastActionError.current = error instanceof Error ? error.message : 'The request failed. Please try again.';
+  }
+
   useEffect(() => {
     let cancelled = false;
-
     async function restore() {
       setIsLoading(true);
       setLoadError(null);
       try {
-        const [savedData, savedSession, tourSeen] = await Promise.all([
-          loadAppData(),
-          loadSession(),
-          loadTourSeen(),
-        ]);
+        const [savedSession, tourSeen] = await Promise.all([loadSession(), loadTourSeen()]);
         if (cancelled) return;
-        dataRef.current = savedData;
-        setData(savedData);
-        setSession(savedSession);
-        // New users get the tips tour the first time they reach the app.
         setTourVisible(!tourSeen);
-      } catch {
-        if (!cancelled) setLoadError('Your photos could not be loaded.');
+        if (savedSession?.accessToken) {
+          sessionRef.current = savedSession;
+          setSession(savedSession);
+          const [profile, response] = await Promise.all([
+            api.get<{ user: User }>(`/users/${encodeURIComponent(savedSession.userId)}`, savedSession.accessToken, onUnauthorized),
+            api.get<{ posts: Post[] }>('/posts?filter=All', savedSession.accessToken, onUnauthorized),
+          ]);
+          if (cancelled) return;
+          const user = asUser(profile.user);
+          setUsers([user]);
+          setAppData({
+            ...EMPTY_DATA,
+            profile: user,
+            posts: response.posts.map(asPost),
+            followingUserIds: [],
+          });
+        } else if (savedSession) {
+          await clearSession();
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(sessionRef.current === null
+            ? null
+            : error instanceof Error ? error.message : 'Could not load your account. Check the API connection.');
+        }
       } finally {
         if (!cancelled) setIsLoading(false);
       }
     }
-
     restore();
     return () => {
       cancelled = true;
     };
-  }, [loadAttempt]);
+  }, [loadAttempt, onUnauthorized]);
 
-  // Updates the screen straight away, then saves. If saving fails, the change is undone.
-  async function commit(next: AppData): Promise<boolean> {
-    const previous = dataRef.current;
-    dataRef.current = next;
-    setData(next);
-    try {
-      await saveAppData(next);
-      return true;
-    } catch {
-      dataRef.current = previous;
-      setData(previous);
-      return false;
-    }
-  }
-
-  // Your own profile comes from saved data, because you can edit it in Settings.
   const currentUser = data.profile;
 
   function getUser(userId: string) {
-    if (userId === currentUser.id) return currentUser;
-    return MOCK_USERS.find((user) => user.id === userId);
+    if (userId === dataRef.current.profile.id) return dataRef.current.profile;
+    return users.find((user) => user.id === userId)
+      ?? dataRef.current.posts.find((post) => post.authorId === userId)?.author
+      ?? dataRef.current.comments.find((comment) => comment.authorId === userId)?.author;
   }
-
   function getPost(postId: string) {
-    return data.posts.find((post) => post.id === postId);
+    return dataRef.current.posts.find((post) => post.id === postId);
   }
-
   function getLikeCount(post: Post) {
-    return post.baseLikeCount + (data.likedPostIds.includes(post.id) ? 1 : 0);
+    return post.baseLikeCount;
   }
-
   function getFollowerCount(user: User) {
-    return user.followerCount + (data.followingUserIds.includes(user.id) ? 1 : 0);
+    return user.followerCount;
   }
-
+  function isFollowing(userId: string) {
+    return dataRef.current.followingUserIds.includes(userId) || users.find((user) => user.id === userId)?.isFollowing === true;
+  }
   function startTour() {
     setTourVisible(true);
   }
-
   function finishTour() {
     setTourVisible(false);
-    // If this fails the tour just shows again next launch, so no error message is needed.
     saveTourSeen().catch(() => {});
   }
-
-  async function login(email: string, password: string): Promise<LoginResult> {
-    const account = MOCK_ACCOUNTS.find(
-      (item) => item.email.toLowerCase() === email.trim().toLowerCase() && item.password === password,
-    );
-    if (!account) return 'wrong-credentials';
-
-    const newSession: Session = { userId: account.userId, email: account.email };
+  async function signUp(values: { email: string; password: string; name: string; handle: string }) {
+    await api.publicRequest('/auth/sign-up', values);
+  }
+  async function requestLogin(email: string, password: string) {
+    await api.publicRequest('/auth/sign-in', { email, password });
+  }
+  async function verifyLogin(email: string, otp: string) {
+    const result = await api.publicRequest<{ accessToken: string; user: { id: string; email: string } }>('/auth/sign-in-otp', {
+      email,
+      otp,
+    });
+    const nextSession = { userId: result.user.id, email: result.user.email, accessToken: result.accessToken };
+    await saveSession(nextSession);
+    sessionRef.current = nextSession;
+    setSession(nextSession);
+    setIsLoading(true);
     try {
-      await saveSession(newSession);
-      setSession(newSession);
-      return 'ok';
-    } catch {
-      return 'error';
+      const [profile, posts] = await Promise.all([
+        api.get<{ user: User }>(`/users/${encodeURIComponent(result.user.id)}`, result.accessToken, onUnauthorized),
+        api.get<{ posts: Post[] }>('/posts?filter=All', result.accessToken, onUnauthorized),
+      ]);
+      const user = asUser(profile.user);
+      setUsers([user]);
+      setAppData({ ...EMPTY_DATA, profile: user, posts: posts.posts.map(asPost) });
+      setLoadError(null);
+    } finally {
+      setIsLoading(false);
     }
   }
-
+  async function requestPasswordReset(email: string) {
+    await api.publicRequest('/auth/reset-password', { email });
+  }
+  async function confirmPasswordReset(email: string, otp: string, newPassword: string) {
+    await api.publicRequest('/auth/reset-password/confirm', { email, otp, newPassword });
+  }
+  async function changePassword(currentPassword: string, newPassword: string) {
+    await api.post('/auth/change-password', token(), { currentPassword, newPassword }, onUnauthorized);
+  }
   async function logout() {
     try {
-      await clearSession();
-      setSession(null);
+      if (sessionRef.current?.accessToken) {
+        await api.post('/auth/log-out', token(), undefined, onUnauthorized);
+      }
+      expireSession();
       return true;
-    } catch {
+    } catch (error) {
+      rememberError(error);
+      expireSession();
       return false;
     }
   }
-
+  const loadPosts = useCallback(async (filter: FeedFilter = 'All', query = '') => {
+    const params = new URLSearchParams({ filter, ...(query.trim() ? { q: query.trim() } : {}) });
+    const result = await api.get<{ posts: Post[] }>(`/posts?${params.toString()}`, token(), onUnauthorized);
+    const posts = result.posts.map(asPost);
+    const prior = dataRef.current;
+    const ids = new Set(posts.map((post) => post.id));
+    const likedById = new Set(posts.filter((post) => post.isLiked).map((post) => post.id));
+    const savedById = new Set(posts.filter((post) => post.isSaved).map((post) => post.id));
+    setAppData({
+      ...prior,
+      posts: [...posts, ...prior.posts.filter((post) => !ids.has(post.id))],
+      likedPostIds: [...prior.likedPostIds.filter((id) => !ids.has(id)), ...likedById],
+      savedPostIds: [...prior.savedPostIds.filter((id) => !ids.has(id)), ...savedById],
+    });
+    setUsers((current) => {
+      const next = new Map(current.map((user) => [user.id, user]));
+      posts.forEach((post) => post.author && next.set(post.author.id, post.author));
+      return [...next.values()];
+    });
+    return posts;
+  }, [onUnauthorized]);
+  const loadPost = useCallback(async (postId: string) => {
+    const result = await api.get<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, token(), onUnauthorized);
+    const post = asPost(result.post);
+    const current = dataRef.current;
+    setAppData({
+      ...current,
+      posts: [post, ...current.posts.filter((item) => item.id !== post.id)],
+      likedPostIds: current.likedPostIds.filter((id) => id !== post.id).concat(post.isLiked ? [post.id] : []),
+      savedPostIds: current.savedPostIds.filter((id) => id !== post.id).concat(post.isSaved ? [post.id] : []),
+    });
+    if (post.author) setUsers((existing) => [...existing.filter((user) => user.id !== post.author!.id), post.author!]);
+    return post;
+  }, [onUnauthorized]);
+  const loadComments = useCallback(async (postId: string) => {
+    const result = await api.get<{ comments: Comment[] }>(`/posts/${encodeURIComponent(postId)}/comments`, token(), onUnauthorized);
+    const comments = result.comments.map((comment) => ({ ...comment, author: comment.author ? asUser(comment.author) : undefined }));
+    const current = dataRef.current;
+    setAppData({ ...current, comments: [...current.comments.filter((item) => item.postId !== postId), ...comments] });
+    setUsers((existing) => {
+      const byId = new Map(existing.map((user) => [user.id, user]));
+      comments.forEach((comment) => { if (comment.author) byId.set(comment.author.id, comment.author); });
+      return [...byId.values()];
+    });
+    return comments;
+  }, [onUnauthorized]);
+  const loadUser = useCallback(async (userId: string) => {
+    const result = await api.get<{ user: User }>(`/users/${encodeURIComponent(userId)}`, token(), onUnauthorized);
+    const profile = asUser(result.user);
+    try {
+      const follow = await api.get<{ isFollowing?: boolean; following?: boolean }>(
+        `/users/${encodeURIComponent(userId)}/follow`, token(), onUnauthorized,
+      );
+      profile.isFollowing = follow.isFollowing ?? follow.following ?? false;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+      profile.isFollowing = dataRef.current.followingUserIds.includes(userId);
+    }
+    setUsers((existing) => [...existing.filter((user) => user.id !== userId), profile]);
+    if (userId === dataRef.current.profile.id) setAppData({ ...dataRef.current, profile });
+    return profile;
+  }, [onUnauthorized]);
+  const loadUserPosts = useCallback(async (userId: string) => {
+    const result = await api.get<{ posts: Post[] }>(`/users/${encodeURIComponent(userId)}/posts`, token(), onUnauthorized);
+    const posts = result.posts.map(asPost);
+    setAppData({ ...dataRef.current, posts: [...posts, ...dataRef.current.posts.filter((post) => !posts.some((item) => item.id === post.id))] });
+    setUsers((existing) => {
+      const byId = new Map(existing.map((user) => [user.id, user]));
+      posts.forEach((post) => { if (post.author) byId.set(post.author.id, post.author); });
+      return [...byId.values()];
+    });
+    return posts;
+  }, [onUnauthorized]);
+  const loadSavedPosts = useCallback(async () => {
+    const result = await api.get<{ posts: Post[] }>('/users/me/saved-posts', token(), onUnauthorized);
+    const posts = result.posts.map((post) => asPost({ ...post, isSaved: true }));
+    const savedIds = new Set(posts.map((post) => post.id));
+    setAppData({
+      ...dataRef.current,
+      posts: [...posts, ...dataRef.current.posts.filter((post) => !savedIds.has(post.id))],
+      savedPostIds: [...savedIds],
+    });
+    setUsers((existing) => {
+      const byId = new Map(existing.map((user) => [user.id, user]));
+      posts.forEach((post) => { if (post.author) byId.set(post.author.id, post.author); });
+      return [...byId.values()];
+    });
+    return posts;
+  }, [onUnauthorized]);
   async function addPost(values: PostValues, aspectRatio: number) {
     try {
-      const imageUri = await keepPhoto(values.imageUri);
-      const post: Post = {
-        id: createId('p'),
-        authorId: currentUser.id,
-        title: values.title,
-        description: values.description,
-        imageUri,
-        aspectRatio,
-        category: values.category,
-        camera: values.camera,
-        createdAt: new Date().toISOString(),
-        baseLikeCount: 0,
-      };
-      const current = dataRef.current;
-      const saved = await commit({ ...current, posts: [post, ...current.posts] });
-      return saved ? post : null;
-    } catch {
+      const imageUri = await uploadImage(values.imageUri, token(), onUnauthorized);
+      const result = await api.post<{ post: Post }>('/posts', token(), { ...values, imageUri, aspectRatio }, onUnauthorized);
+      const post = asPost(result.post);
+      setAppData({ ...dataRef.current, posts: [post, ...dataRef.current.posts.filter((item) => item.id !== post.id)] });
+      return post;
+    } catch (error) {
+      rememberError(error);
       return null;
     }
   }
-
   async function updatePost(postId: string, values: PostValues, aspectRatio: number) {
     try {
-      const current = dataRef.current;
-      const existing = current.posts.find((post) => post.id === postId);
-      if (!existing) return false;
-
-      const imageUri = await keepPhoto(values.imageUri);
-      const updated: Post = { ...existing, ...values, imageUri, aspectRatio };
-      const saved = await commit({
-        ...current,
-        posts: current.posts.map((post) => (post.id === postId ? updated : post)),
-      });
-      // Clean up the old photo file only once the new one is safely saved.
-      if (saved && existing.imageUri !== imageUri) deletePhoto(existing.imageUri);
-      return saved;
-    } catch {
+      const existing = getPost(postId);
+      const imageUri = existing?.imageUri === values.imageUri ? values.imageUri : await uploadImage(values.imageUri, token(), onUnauthorized);
+      const result = await api.patch<{ post: Post }>(
+        `/posts/${encodeURIComponent(postId)}`, token(), { ...values, imageUri, aspectRatio }, onUnauthorized,
+      );
+      const post = asPost(result.post);
+      setAppData({ ...dataRef.current, posts: dataRef.current.posts.map((item) => item.id === postId ? post : item) });
+      return true;
+    } catch (error) {
+      rememberError(error);
       return false;
     }
   }
-
   async function deletePost(postId: string) {
-    const current = dataRef.current;
-    const existing = current.posts.find((post) => post.id === postId);
-    const saved = await commit({
-      ...current,
-      posts: current.posts.filter((post) => post.id !== postId),
-      comments: current.comments.filter((comment) => comment.postId !== postId),
-      likedPostIds: current.likedPostIds.filter((id) => id !== postId),
-      savedPostIds: current.savedPostIds.filter((id) => id !== postId),
-    });
-    if (saved && existing) deletePhoto(existing.imageUri);
-    return saved;
+    try {
+      await api.delete(`/posts/${encodeURIComponent(postId)}`, token(), onUnauthorized);
+      setAppData({
+        ...dataRef.current,
+        posts: dataRef.current.posts.filter((post) => post.id !== postId),
+        comments: dataRef.current.comments.filter((comment) => comment.postId !== postId),
+        likedPostIds: dataRef.current.likedPostIds.filter((id) => id !== postId),
+        savedPostIds: dataRef.current.savedPostIds.filter((id) => id !== postId),
+      });
+      return true;
+    } catch (error) {
+      rememberError(error);
+      return false;
+    }
   }
-
   async function toggleLike(postId: string) {
-    const current = dataRef.current;
-    return commit({ ...current, likedPostIds: toggleId(current.likedPostIds, postId) });
+    try {
+      const post = getPost(postId);
+      if (!post) throw new Error('This photo is no longer available. Refresh the feed.');
+      const liked = !!post.isLiked || dataRef.current.likedPostIds.includes(postId);
+      if (liked) await api.delete(`/posts/${encodeURIComponent(postId)}/like`, token(), onUnauthorized);
+      else await api.post(`/posts/${encodeURIComponent(postId)}/like`, token(), undefined, onUnauthorized);
+      const updated = { ...post, isLiked: !liked, baseLikeCount: Math.max(0, post.baseLikeCount + (liked ? -1 : 1)) };
+      setAppData({
+        ...dataRef.current,
+        posts: dataRef.current.posts.map((item) => item.id === postId ? updated : item),
+        likedPostIds: liked ? dataRef.current.likedPostIds.filter((id) => id !== postId) : [...dataRef.current.likedPostIds, postId],
+      });
+      return true;
+    } catch (error) {
+      rememberError(error);
+      return false;
+    }
   }
-
   async function toggleSave(postId: string) {
-    const current = dataRef.current;
-    return commit({ ...current, savedPostIds: toggleId(current.savedPostIds, postId) });
+    try {
+      const post = getPost(postId);
+      if (!post) throw new Error('This photo is no longer available. Refresh the feed.');
+      const saved = !!post.isSaved || dataRef.current.savedPostIds.includes(postId);
+      if (saved) await api.delete(`/posts/${encodeURIComponent(postId)}/save`, token(), onUnauthorized);
+      else await api.post(`/posts/${encodeURIComponent(postId)}/save`, token(), undefined, onUnauthorized);
+      const updated = { ...post, isSaved: !saved };
+      setAppData({
+        ...dataRef.current,
+        posts: dataRef.current.posts.map((item) => item.id === postId ? updated : item),
+        savedPostIds: saved ? dataRef.current.savedPostIds.filter((id) => id !== postId) : [...dataRef.current.savedPostIds, postId],
+      });
+      return true;
+    } catch (error) {
+      rememberError(error);
+      return false;
+    }
   }
-
   async function toggleFollow(userId: string) {
-    const current = dataRef.current;
-    return commit({ ...current, followingUserIds: toggleId(current.followingUserIds, userId) });
+    try {
+      const following = isFollowing(userId);
+      if (following) await api.delete(`/users/${encodeURIComponent(userId)}/follow`, token(), onUnauthorized);
+      else await api.post(`/users/${encodeURIComponent(userId)}/follow`, token(), undefined, onUnauthorized);
+      const followingUserIds = following
+        ? dataRef.current.followingUserIds.filter((id) => id !== userId)
+        : [...dataRef.current.followingUserIds, userId];
+      setAppData({ ...dataRef.current, followingUserIds });
+      setUsers((existing) => existing.map((user) => user.id === userId
+        ? { ...user, isFollowing: !following, followerCount: Math.max(0, user.followerCount + (following ? -1 : 1)) }
+        : user));
+      return true;
+    } catch (error) {
+      rememberError(error);
+      return false;
+    }
   }
-
   async function addComment(postId: string, text: string) {
-    const current = dataRef.current;
-    const comment: Comment = {
-      id: createId('c'),
-      postId,
-      authorId: currentUser.id,
-      text,
-      createdAt: new Date().toISOString(),
-    };
-    return commit({ ...current, comments: [...current.comments, comment] });
+    try {
+      const result = await api.post<{ comment: Comment }>(
+        `/posts/${encodeURIComponent(postId)}/comments`, token(), { text }, onUnauthorized,
+      );
+      const comment = { ...result.comment, author: dataRef.current.profile };
+      setAppData({
+        ...dataRef.current,
+        comments: [...dataRef.current.comments, comment],
+        posts: dataRef.current.posts.map((post) => post.id === postId
+          ? { ...post, commentCount: (post.commentCount ?? 0) + 1 }
+          : post),
+      });
+      return true;
+    } catch (error) {
+      rememberError(error);
+      return false;
+    }
   }
-
+  async function deleteComment(postId: string, commentId: string) {
+    try {
+      await api.delete(`/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`, token(), onUnauthorized);
+      setAppData({
+        ...dataRef.current,
+        comments: dataRef.current.comments.filter((comment) => comment.id !== commentId),
+        posts: dataRef.current.posts.map((post) => post.id === postId
+          ? { ...post, commentCount: Math.max(0, (post.commentCount ?? 0) - 1) }
+          : post),
+      });
+      return true;
+    } catch (error) {
+      rememberError(error);
+      return false;
+    }
+  }
   async function updateProfile(values: ProfileValues) {
     try {
-      const current = dataRef.current;
-      const oldAvatar = current.profile.avatarUri;
-      // Copy a newly picked photo into app storage so it survives a restart.
-      const avatarUri = values.avatarUri ? await keepPhoto(values.avatarUri) : undefined;
-      const saved = await commit({ ...current, profile: { ...current.profile, ...values, avatarUri } });
-      if (saved && oldAvatar && oldAvatar !== avatarUri) deletePhoto(oldAvatar);
-      return saved;
-    } catch {
+      let avatarUri = values.avatarUri;
+      if (avatarUri && !/^https?:\/\//i.test(avatarUri)) avatarUri = await uploadImage(avatarUri, token(), onUnauthorized);
+      const result = await api.patch<{ user: User }>('/users/me', token(), { ...values, avatarUri: avatarUri ?? '' }, onUnauthorized);
+      const profile = asUser(result.user);
+      setUsers((existing) => [...existing.filter((user) => user.id !== profile.id), profile]);
+      setAppData({ ...dataRef.current, profile });
+      return true;
+    } catch (error) {
+      rememberError(error);
       return false;
     }
   }
 
   const value: AppContextValue = {
-    isLoading,
-    loadError,
-    session,
-    data,
-    currentUser,
-    isTourVisible,
-    getUser,
-    getPost,
-    getLikeCount,
-    getFollowerCount,
+    isLoading, loadError, session, data, currentUser, isTourVisible,
+    getUser, getPost, getLikeCount, getFollowerCount,
+    getActionError: () => lastActionError.current,
     retryLoad: () => setLoadAttempt((count) => count + 1),
-    startTour,
-    finishTour,
-    login,
-    logout,
-    addPost,
-    updatePost,
-    deletePost,
-    toggleLike,
-    toggleSave,
-    toggleFollow,
-    addComment,
-    updateProfile,
+    startTour, finishTour, signUp, requestLogin, verifyLogin, requestPasswordReset, confirmPasswordReset, changePassword, logout,
+    loadPosts, loadPost, loadComments, loadUser, loadUserPosts, loadSavedPosts, isFollowing,
+    addPost, updatePost, deletePost, toggleLike, toggleSave, toggleFollow, addComment, deleteComment, updateProfile,
   };
-
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

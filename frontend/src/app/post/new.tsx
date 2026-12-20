@@ -7,7 +7,7 @@ import { PostValues } from '@/schemas/postSchema';
 import { goBack } from '@/utils/navigation';
 
 export default function NewPostScreen() {
-  const { addPost } = useApp();
+  const { addPost, getActionError } = useApp();
   const { showToast } = useToast();
 
   async function handleSubmit(values: PostValues, aspectRatio: number) {
@@ -20,5 +20,5 @@ export default function NewPostScreen() {
     return true;
   }
 
-  return <PostForm submitLabel="Share" onSubmit={handleSubmit} onCancel={goBack} />;
+  return <PostForm submitLabel="Share" onSubmit={handleSubmit} onCancel={goBack} getSubmitError={getActionError} />;
 }

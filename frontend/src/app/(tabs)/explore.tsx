@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
 import ChipRow from '@/components/ChipRow';
@@ -7,9 +7,8 @@ import PhotoGrid from '@/components/PhotoGrid';
 import SearchBar from '@/components/SearchBar';
 import StateMessage from '@/components/StateMessage';
 import { colors, fontSize, spacing } from '@/constants/theme';
-import { useApp } from '@/context/AppContext';
-import { CATEGORIES } from '@/types/models';
-import { FeedFilter, filterPosts, rankFeed } from '@/utils/feed';
+import { FeedFilter, useApp } from '@/context/AppContext';
+import { CATEGORIES, Post } from '@/types/models';
 import AppScreen from '@/components/AppScreen';
 
 const FILTERS: FeedFilter[] = ['All', 'Following', ...CATEGORIES];
@@ -28,53 +27,59 @@ function createSearchBarAnimation() {
 }
 
 export default function ExploreScreen() {
-  const { data, getUser, getLikeCount } = useApp();
+  const { loadPosts } = useApp();
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FeedFilter>('All');
+  const [visible, setVisible] = useState<Post[]>([]);
+  const [loadingError, setLoadingError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      setLoading(true);
+      loadPosts(filter, query)
+        .then((posts) => { if (active) { setVisible(posts); setLoadingError(''); } })
+        .catch((error) => { if (active) setLoadingError(error instanceof Error ? error.message : 'Could not load photos.'); })
+        .finally(() => { if (active) setLoading(false); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [filter, query, loadPosts]));
 
   // Created once, so the animation keeps its values between renders.
   const [searchBarAnimation] = useState(createSearchBarAnimation);
-
-  // Explore is for discovering: rank by trending only, without the follow boost.
-  const ranked = rankFeed(data.posts, [], getLikeCount);
-  const visible = filterPosts(ranked, filter, query, data.followingUserIds, getUser);
 
   function clearFilters() {
     setQuery('');
     setFilter('All');
   }
+  function retryLoad() {
+    setLoading(true);
+    loadPosts(filter, query)
+      .then((posts) => { setVisible(posts); setLoadingError(''); })
+      .catch((error) => setLoadingError(error instanceof Error ? error.message : 'Could not load photos.'))
+      .finally(() => setLoading(false));
+  }
 
   let emptyState;
-  if (data.posts.length === 0) {
+  if (loadingError) {
+    emptyState = <StateMessage icon="cloud-offline-outline" title="Could not load photos" message={loadingError} actionLabel="Try again" onAction={retryLoad} />;
+  } else if (loading) {
+    emptyState = <StateMessage loading title="Searching photos…" />;
+  } else if (visible.length === 0 && filter === 'Following' && !query.trim()) {
     emptyState = (
-      <StateMessage
-        icon="images-outline"
-        title="No photos yet"
-        message="Be the first to share something."
-        actionLabel="Share a photo"
-        onAction={() => router.push('/post/new')}
-      />
+      <StateMessage icon="people-outline" title="No photos from followed photographers"
+        message="Follow photographers to see their photos here." actionLabel="Show all photos" onAction={clearFilters} />
     );
-  } else if (filter === 'Following' && data.followingUserIds.length === 0 && !query) {
+  } else if (visible.length === 0 && filter === 'All' && !query.trim()) {
+    emptyState = <StateMessage icon="images-outline" title="No photos yet" message="Be the first to share something."
+      actionLabel="Share a photo" onAction={() => router.push('/post/new')} />;
+  } else if (visible.length === 0) {
     emptyState = (
-      <StateMessage
-        icon="people-outline"
-        title="You are not following anyone"
-        message="Open a photographer's profile and tap Follow to see their photos here."
-        actionLabel="Show all photos"
-        onAction={clearFilters}
-      />
-    );
-  } else {
-    emptyState = (
-      <StateMessage
-        icon="search-outline"
-        title="No matching photos"
+      <StateMessage icon="search-outline" title="No matching photos"
         message={query ? `Nothing found for "${query.trim()}" in ${filter}.` : `No ${filter.toLowerCase()} photos yet.`}
-        actionLabel="Clear search and filters"
-        onAction={clearFilters}
-      />
+        actionLabel="Clear search and filters" onAction={clearFilters} />
     );
   }
 

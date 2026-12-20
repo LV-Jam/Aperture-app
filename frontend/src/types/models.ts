@@ -23,6 +23,9 @@ export type User = {
   level: SkillLevel;
   gear: string;
   followerCount: number;
+  followingCount?: number;
+  postCount?: number;
+  isFollowing?: boolean;
 };
 
 export type Post = {
@@ -36,8 +39,12 @@ export type Post = {
   category: Category;
   camera: string;
   createdAt: string; // ISO date string
-  // Likes from simulated users. The current user's own like is added on top.
+  // The API returns the aggregate count and this user's interaction state.
   baseLikeCount: number;
+  commentCount?: number;
+  isLiked?: boolean;
+  isSaved?: boolean;
+  author?: User;
 };
 
 export type Comment = {
@@ -46,6 +53,7 @@ export type Comment = {
   authorId: string;
   text: string;
   createdAt: string;
+  author?: User;
 };
 
 // Everything that is saved to AsyncStorage and restored on launch.
@@ -61,4 +69,5 @@ export type AppData = {
 export type Session = {
   userId: string;
   email: string;
+  accessToken: string;
 };

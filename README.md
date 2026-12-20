@@ -10,7 +10,12 @@ Install dependencies:
 npm install
 ```
 
-This frontend does not require environment variables. There is no `.env` file or `.env.example` for this phase.
+The frontend API base URL can be set with `EXPO_PUBLIC_API_URL`. It defaults to
+`http://localhost:3000` (Android emulator: `http://10.0.2.2:3000`). For a physical
+device, set it to the backend host's LAN address, for example
+`EXPO_PUBLIC_API_URL=http://192.168.1.20:3000`, then restart Expo after changing it.
+Create `frontend/.env` for local configuration; do not commit machine-specific
+addresses.
 
 Start the Expo development server:
 
@@ -26,20 +31,20 @@ npx expo start --web
 
 ## Backend, database, and API
 
-There is no backend in this phase. The app has no API server, database, Prisma schema, or Prisma Client, so there are no database preparation, Prisma generation, or backend startup commands.
+The backend is in `backend/`. Copy `backend/.env.example` to `backend/.env`, then start PostgreSQL, SeaweedFS, and Mailpit with `docker compose -f backend/compose.yaml up -d`. From `backend/`, run `npm install`, `npm run db:migrate`, and `npm start`. The API listens on port 3000; Mailpit's inbox is available at http://localhost:8025. Run `npm test` for the backend checks.
 
-The app does not make API requests, so there is no API address to configure for a physical device or emulator. App data is stored locally on the device.
+The API uses bearer access tokens (`Authorization: Bearer <token>`). Auth endpoints are `POST /auth/sign-up`, `POST /auth/sign-in`, `POST /auth/sign-in-otp`, `POST /auth/log-out`, `POST /auth/reset-password`, `POST /auth/reset-password/confirm`, and authenticated `POST /auth/change-password`. Sign-in and reset codes are delivered through SMTP and can be inspected in Mailpit.
+
+Authenticated app endpoints are `GET/POST /posts`, `GET/PATCH/DELETE /posts/:postId`, `POST/DELETE /posts/:postId/like`, `POST/DELETE /posts/:postId/save`, and `GET/POST /posts/:postId/comments` (with `DELETE /posts/:postId/comments/:commentId`). Profiles use `GET /users/:userId`, `PATCH /users/me`, and `GET /users/:userId/posts`; follows use `POST/DELETE /users/:userId/follow`, and saved photos use `GET /users/me/saved-posts`. Post feeds accept `filter` (`All`, `Following`, or a category) and `q` search parameters. The frontend connects to these endpoints using the persisted bearer token. Sign-in
+emails a one-time code; password reset and profile/post image uploads are also API
+backed. Tour completion remains stored locally so the tour works offline.
 
 ## Testing and demo account
 
-Testing was performed manually using Expo Go on an Android device and a desktop browser in mobile view. Tested flows include demo login, creating a post and saving it locally, editing account details and the account photo, liking and commenting on posts, following photographers, and navigating the implemented screens. No automated test script is currently configured.
+No automated test script is currently configured.
 
-Use the demo account to sign in:
-
-- Email: `demo@aperture.app`
-- Password: `Aperture123`
-
-Account registration is not implemented. The app uses one mock account and seeded sample photographers and posts.
+Create an account in the app, or sign in with an existing backend account. The
+backend must be running and reachable at `EXPO_PUBLIC_API_URL`.
 
 ## Implemented features
 
@@ -49,17 +54,19 @@ Account registration is not implemented. The app uses one mock account and seede
 - View photographer profiles and your own posts and saved photos.
 - Edit your profile, including your photo, bio, skill level, and gear.
 - See a first-run tips tour and replay it from Settings.
-- Save app data and the demo session locally between launches.
+- Persist the access-token session locally between launches.
 
 ## Limitations
 
-This is a frontend demo with mock authentication and no backend or cross-device syncing. The demo credentials are fixed; registration and multiple real user accounts are not available. Profile changes, posts, likes, saves, follows, comments, and the session are stored locally. Selected photos are kept in app storage on supported native platforms.
+Account/profile/feed/post interactions use the backend API and are synced to the
+account. Only the access-token session and offline tour completion are persisted
+locally.
 
 ## Tech stack
 
 - Expo SDK 58
 - React Native and Expo Router
-- AsyncStorage for local app data
+- AsyncStorage for the bearer-token session and offline tour state
 - Expo Image Picker and Expo Image for photo selection and display
 
 ## AI use

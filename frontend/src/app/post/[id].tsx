@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import Avatar from '@/components/Avatar';
@@ -20,17 +20,29 @@ import { goBack } from '@/utils/navigation';
 
 export default function PostDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, currentUser, getPost, getUser, getLikeCount, toggleLike, toggleSave, toggleFollow, deletePost, addComment } =
+  const { data, currentUser, getPost, getUser, getLikeCount, toggleLike, toggleSave, toggleFollow, deletePost, addComment,
+    deleteComment, loadPost, loadComments, isFollowing, getActionError } =
     useApp();
   const { showToast } = useToast();
 
   const [commentText, setCommentText] = useState('');
   const [commentError, setCommentError] = useState<string | undefined>();
   const [posting, setPosting] = useState(false);
+  const [detailLoaded, setDetailLoaded] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  useEffect(() => {
+    let active = true;
+    Promise.all([loadPost(id), loadComments(id)])
+      .then(() => { if (active) setDetailLoaded(true); })
+      .catch((error) => { if (active) { setDetailError(error instanceof Error ? error.message : 'Could not load this photo.'); setDetailLoaded(true); } });
+    return () => { active = false; };
+  }, [id, loadPost, loadComments]);
 
   const post = getPost(id);
 
   if (!post) {
+    if (!detailLoaded) return <StateMessage loading title="Loading photo…" />;
+    if (detailError) return <StateMessage icon="cloud-offline-outline" title="Could not load photo" message={detailError} actionLabel="Go back" onAction={goBack} />;
     return (
       <StateMessage
         icon="image-outline"
@@ -44,25 +56,25 @@ export default function PostDetailsScreen() {
 
   const author = getUser(post.authorId);
   const isOwner = post.authorId === currentUser.id;
-  const isLiked = data.likedPostIds.includes(post.id);
-  const isSaved = data.savedPostIds.includes(post.id);
-  const isFollowing = data.followingUserIds.includes(post.authorId);
+  const isLiked = !!post.isLiked || data.likedPostIds.includes(post.id);
+  const isSaved = !!post.isSaved || data.savedPostIds.includes(post.id);
+  const followingAuthor = isFollowing(post.authorId);
   const comments = data.comments.filter((comment) => comment.postId === post.id);
 
   async function handleLike() {
-    if (!(await toggleLike(post!.id))) showToast('Could not save your like. Try again.', 'error');
+    if (!(await toggleLike(post!.id))) showToast(getActionError(), 'error');
   }
 
   async function handleSave() {
     const saved = await toggleSave(post!.id);
-    if (!saved) showToast('Could not update your saved photos.', 'error');
+    if (!saved) showToast(getActionError(), 'error');
     else showToast(isSaved ? 'Removed from Saved' : 'Added to Saved');
   }
 
   async function handleFollow() {
     const saved = await toggleFollow(post!.authorId);
     if (!saved) showToast('Could not update who you follow.', 'error');
-    else showToast(isFollowing ? `Unfollowed ${author?.name}` : `Following ${author?.name}`);
+    else showToast(followingAuthor ? `Unfollowed ${author?.name}` : `Following ${author?.name}`);
   }
 
   function openProfile(userId: string) {
@@ -82,7 +94,7 @@ export default function PostDetailsScreen() {
           goBack();
           showToast('Photo deleted');
         } else {
-          showToast('Could not delete the photo. Try again.', 'error');
+          showToast(getActionError(), 'error');
         }
       },
     });
@@ -102,8 +114,20 @@ export default function PostDetailsScreen() {
       setCommentText('');
       showToast('Comment posted');
     } else {
-      showToast('Could not post your comment. Try again.', 'error');
+      showToast(getActionError(), 'error');
     }
+  }
+
+  function handleDeleteComment(commentId: string) {
+    confirmAction({
+      title: 'Delete this comment?',
+      message: 'This comment will be removed.',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        if (!(await deleteComment(post!.id, commentId))) showToast(getActionError(), 'error');
+      },
+    });
   }
 
   return (
@@ -137,8 +161,8 @@ export default function PostDetailsScreen() {
               {!isOwner && (
                 <Button
                   small
-                  label={isFollowing ? 'Following' : 'Follow'}
-                  variant={isFollowing ? 'secondary' : 'primary'}
+                  label={followingAuthor ? 'Following' : 'Follow'}
+                  variant={followingAuthor ? 'secondary' : 'primary'}
                   onPress={handleFollow}
                 />
               )}
@@ -158,7 +182,7 @@ export default function PostDetailsScreen() {
             </Pressable>
             <View style={styles.action}>
               <Ionicons name="chatbubble-outline" size={24} color={colors.text} />
-              <Text style={styles.actionText}>{comments.length}</Text>
+              <Text style={styles.actionText}>{post.commentCount ?? comments.length}</Text>
             </View>
             <View style={styles.spacer} />
             <Pressable
@@ -212,7 +236,8 @@ export default function PostDetailsScreen() {
               comments.map((comment) => {
                 const commentAuthor = getUser(comment.authorId);
                 return commentAuthor ? (
-                  <CommentItem key={comment.id} comment={comment} author={commentAuthor} onPressAuthor={openProfile} />
+                  <CommentItem key={comment.id} comment={comment} author={commentAuthor} onPressAuthor={openProfile}
+                    onDelete={comment.authorId === currentUser.id ? handleDeleteComment : undefined} />
                 ) : null;
               })
             )}

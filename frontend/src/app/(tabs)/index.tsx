@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, Text } from 'react-native';
 
 import FeedPost from '@/components/FeedPost';
@@ -6,14 +7,20 @@ import StateMessage from '@/components/StateMessage';
 import { colors, fontSize, spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
-import { rankFeed } from '@/utils/feed';
 
 // Home feed: one photo at a time, people you follow mixed with suggested posts.
 export default function HomeFeedScreen() {
-  const { data, currentUser, getUser, getLikeCount, toggleLike, toggleSave, toggleFollow } = useApp();
+  const { data, currentUser, getUser, getLikeCount, toggleLike, toggleSave, toggleFollow, loadPosts, getActionError, isFollowing } = useApp();
   const { showToast } = useToast();
+  const [posts, setPosts] = useState(data.posts);
 
-  const posts = rankFeed(data.posts, data.followingUserIds, getLikeCount);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    loadPosts('All').then((items) => { if (active) setPosts(items); })
+      .catch((error) => { if (active) showToast(error instanceof Error ? error.message : 'Could not load the feed.', 'error'); });
+    return () => { active = false; };
+  }, [loadPosts, showToast]));
+  const livePosts = posts.map((post) => data.posts.find((item) => item.id === post.id) ?? post);
 
   function openPost(postId: string) {
     router.push({ pathname: '/post/[id]', params: { id: postId } });
@@ -25,24 +32,24 @@ export default function HomeFeedScreen() {
   }
 
   async function handleLike(postId: string) {
-    if (!(await toggleLike(postId))) showToast('Could not save your like. Try again.', 'error');
+    if (!(await toggleLike(postId))) showToast(getActionError(), 'error');
   }
 
   async function handleSave(postId: string) {
-    const wasSaved = data.savedPostIds.includes(postId);
-    if (!(await toggleSave(postId))) showToast('Could not update your saved photos.', 'error');
+    const wasSaved = !!data.posts.find((post) => post.id === postId)?.isSaved;
+    if (!(await toggleSave(postId))) showToast(getActionError(), 'error');
     else showToast(wasSaved ? 'Removed from Saved' : 'Saved to your profile');
   }
 
   async function handleFollow(userId: string) {
     const name = getUser(userId)?.name ?? 'them';
-    if (!(await toggleFollow(userId))) showToast('Could not update who you follow.', 'error');
+    if (!(await toggleFollow(userId))) showToast(getActionError(), 'error');
     else showToast(`Following ${name}`);
   }
 
   return (
     <FlatList
-      data={posts}
+      data={livePosts}
       keyExtractor={(post) => post.id}
       renderItem={({ item: post }) => {
         const author = getUser(post.authorId);
@@ -52,10 +59,10 @@ export default function HomeFeedScreen() {
             post={post}
             author={author}
             likeCount={getLikeCount(post)}
-            commentCount={data.comments.filter((comment) => comment.postId === post.id).length}
-            isLiked={data.likedPostIds.includes(post.id)}
-            isSaved={data.savedPostIds.includes(post.id)}
-            isFollowing={data.followingUserIds.includes(post.authorId)}
+            commentCount={post.commentCount ?? 0}
+            isLiked={!!post.isLiked}
+            isSaved={!!post.isSaved}
+            isFollowing={isFollowing(post.authorId)}
             isOwnPost={post.authorId === currentUser.id}
             onOpenPost={openPost}
             onOpenAuthor={openAuthor}
@@ -74,7 +81,7 @@ export default function HomeFeedScreen() {
           onAction={() => router.push('/post/new')}
         />
       }
-      ListFooterComponent={posts.length > 0 ? <Text style={styles.footer}>You are all caught up</Text> : undefined}
+      ListFooterComponent={livePosts.length > 0 ? <Text style={styles.footer}>You are all caught up</Text> : undefined}
       contentContainerStyle={styles.content}
     />
   );

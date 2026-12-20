@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -10,4 +5,130 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum SkillLevel {
+  Learner
+  Hobbyist
+  Pro
+}
+
+enum PostCategory {
+  Landscape
+  Portrait
+  Street
+  Nature
+  Architecture
+  Night
+}
+
+enum OtpPurpose {
+  SIGN_IN
+  PASSWORD_RESET
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  passwordHash String
+  name         String      @db.VarChar(40)
+  handle       String      @unique @db.VarChar(20)
+  avatarUri    String?
+  avatarColor  String      @default("#FFE100")
+  bio          String      @default("") @db.VarChar(150)
+  level        SkillLevel  @default(Learner)
+  gear         String      @default("") @db.VarChar(60)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  posts        Post[]
+  comments     Comment[]
+  likes        Like[]
+  savedPosts   SavedPost[]
+  following    Follow[]    @relation("Follower")
+  followers    Follow[]    @relation("Followee")
+  otps         Otp[]
+}
+
+model Post {
+  id            String       @id @default(cuid())
+  authorId      String
+  title         String       @db.VarChar(60)
+  description   String       @default("") @db.VarChar(500)
+  imageUri      String
+  aspectRatio   Float
+  category      PostCategory
+  camera        String       @default("") @db.VarChar(80)
+  createdAt     DateTime     @default(now())
+  baseLikeCount Int          @default(0)
+  author        User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments      Comment[]
+  likes         Like[]
+  savedBy       SavedPost[]
+
+  @@index([createdAt])
+  @@index([authorId, createdAt])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  text      String   @db.VarChar(300)
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model Like {
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+}
+
+model SavedPost {
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+}
+
+model Follow {
+  followerId  String
+  followeeId  String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee    User     @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@index([followeeId])
+}
+
+model Otp {
+  id        String     @id @default(cuid())
+  userId    String
+  purpose   OtpPurpose
+  codeHash  String
+  expiresAt DateTime
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+  @@index([expiresAt])
+}
+
+model RevokedToken {
+  jti       String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }

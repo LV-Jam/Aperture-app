@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import Avatar from "@/components/Avatar"
 import { colors, fontSize, spacing } from '@/constants/theme';
@@ -9,9 +10,10 @@ type CommentItemProps = {
   comment: Comment;
   author: User;
   onPressAuthor: (userId: string) => void;
+  onDelete?: (commentId: string) => void;
 };
 
-export default function CommentItem({ comment, author, onPressAuthor }: CommentItemProps) {
+export default function CommentItem({ comment, author, onPressAuthor, onDelete }: CommentItemProps) {
   return (
     <View style={styles.row}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Open ${author.name}'s profile`} onPress={() => onPressAuthor(author.id)}>
@@ -25,6 +27,11 @@ export default function CommentItem({ comment, author, onPressAuthor }: CommentI
         </Text>
         <Text style={styles.text}>{comment.text}</Text>
       </View>
+      {onDelete ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Delete comment" hitSlop={8} onPress={() => onDelete(comment.id)}>
+          <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
