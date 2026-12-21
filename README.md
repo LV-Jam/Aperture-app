@@ -182,4 +182,4 @@ TypeScript check, and targeted lint checks were used during development.
 ## Submission commit
 
 - [Youtube link](https://youtu.be/iYsEZHV2yUE)
-- [Final Phase]()
+- [Final Phase](https://github.com/LV-Jam/Aperture-app/tree/91547adf85f8f081b8aee9822c2fd2827aaa080b)
