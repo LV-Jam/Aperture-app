@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { ReactElement } from 'react';
-import { Animated, ScrollViewProps, StyleSheet, View } from 'react-native';
+import { Animated, RefreshControl, ScrollViewProps, StyleSheet, View } from 'react-native';
 
 import PostCard from '@/components/PostCard';
-import { spacing } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
 import { Post } from '@/types/models';
@@ -13,6 +13,8 @@ type PhotoGridProps = {
   header?: ReactElement; // scrolls together with the photos
   emptyState?: ReactElement; // shown when there are no posts
   onScroll?: ScrollViewProps['onScroll']; // lets a screen react to scrolling
+  refreshing?: boolean;
+  onRefresh?: () => void;
   topInset?: number; // empty space above the content, e.g. for a floating search bar
 };
 
@@ -37,7 +39,15 @@ function splitIntoColumns(posts: Post[]) {
   return [left, right];
 }
 
-export default function PhotoGrid({ posts, header, emptyState, onScroll, topInset = 0 }: PhotoGridProps) {
+export default function PhotoGrid({
+  posts,
+  header,
+  emptyState,
+  onScroll,
+  refreshing = false,
+  onRefresh,
+  topInset = 0,
+}: PhotoGridProps) {
   const { data, getUser, getLikeCount, toggleLike, getActionError } = useApp();
   const { showToast } = useToast();
 
@@ -58,7 +68,17 @@ export default function PhotoGrid({ posts, header, emptyState, onScroll, topInse
       contentContainerStyle={[styles.content, { paddingTop: topInset }]}
       keyboardShouldPersistTaps="handled"
       onScroll={onScroll}
-      scrollEventThrottle={16}>
+      scrollEventThrottle={16}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+          />
+        ) : undefined
+      }>
       {header}
       {livePosts.length === 0 ? (
         emptyState

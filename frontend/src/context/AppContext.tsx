@@ -450,7 +450,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const image = sameImage
         ? { imageUri: values.imageUri, ...(values.imageAssetId ? { imageAssetId: values.imageAssetId } : {}) }
         : await uploadImage(values.imageUri, token(), onUnauthorized);
-      const result = await api.patch<{ post: Post }>(
+      const result = await api.patch<{
+        post: Post;
+        gearCameras?: CameraGear[];
+        gearLenses?: string[];
+      }>(
         `/posts/${encodeURIComponent(postId)}`,
         token(),
         {
@@ -463,7 +467,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
         onUnauthorized,
       );
       const post = asPost(result.post);
-      setAppData({ ...dataRef.current, posts: dataRef.current.posts.map((item) => item.id === postId ? post : item) });
+      const current = dataRef.current;
+      const profile = result.gearCameras || result.gearLenses
+        ? {
+          ...current.profile,
+          ...(result.gearCameras ? { gearCameras: result.gearCameras } : {}),
+          ...(result.gearLenses ? { gearLenses: result.gearLenses } : {}),
+        }
+        : current.profile;
+      setAppData({
+        ...current,
+        profile,
+        posts: current.posts.map((item) => item.id === postId ? post : item),
+      });
+      if (result.gearCameras || result.gearLenses) {
+        setUsers((existingUsers) => existingUsers.map((user) =>
+          user.id === profile.id ? {
+            ...user,
+            ...(result.gearCameras ? { gearCameras: result.gearCameras } : {}),
+            ...(result.gearLenses ? { gearLenses: result.gearLenses } : {}),
+          } : user,
+        ));
+      }
       return true;
     } catch (error) {
       rememberError(error);

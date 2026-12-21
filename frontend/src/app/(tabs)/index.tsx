@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, Text } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
 
 import FeedPost from '@/components/FeedPost';
 import StateMessage from '@/components/StateMessage';
@@ -13,6 +13,7 @@ export default function HomeFeedScreen() {
   const { data, currentUser, getUser, getLikeCount, toggleLike, toggleSave, toggleFollow, loadPosts, getActionError, isFollowing } = useApp();
   const { showToast } = useToast();
   const [posts, setPosts] = useState(data.posts);
+  const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -21,6 +22,17 @@ export default function HomeFeedScreen() {
     return () => { active = false; };
   }, [loadPosts, showToast]));
   const livePosts = posts.map((post) => data.posts.find((item) => item.id === post.id) ?? post);
+
+  async function refreshFeed() {
+    setRefreshing(true);
+    try {
+      setPosts(await loadPosts('All'));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not refresh the feed.', 'error');
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   function openPost(postId: string) {
     router.push({ pathname: '/post/[id]', params: { id: postId } });
@@ -83,6 +95,14 @@ export default function HomeFeedScreen() {
       }
       ListFooterComponent={livePosts.length > 0 ? <Text style={styles.footer}>You are all caught up</Text> : undefined}
       contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={refreshFeed}
+          tintColor={colors.accent}
+          colors={[colors.accent]}
+        />
+      }
     />
   );
 }

@@ -32,9 +32,9 @@ export class ImageProcessingService {
     if (metadata.cameraModel) {
       watermarkLines.push(`Camera: ${metadata.cameraModel}`);
     }
-    const lensIdNumber = metadata.lensIdNumber ?? metadata.lensModel;
-    if (lensIdNumber) {
-      watermarkLines.push(`Lens: ${lensIdNumber}`);
+    const lens = metadata.lensModel ?? metadata.lensIdNumber;
+    if (lens) {
+      watermarkLines.push(`Lens: ${lens}`);
     }
     const exposureSettings = [
       metadata.iso === undefined ? undefined : `ISO ${metadata.iso}`,

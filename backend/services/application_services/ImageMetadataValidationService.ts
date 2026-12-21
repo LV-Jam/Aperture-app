@@ -18,6 +18,26 @@ export interface ImageCaptureMetadata {
   shutterSeconds?: number;
 }
 
+export function formatLensSpecification(value: unknown): string | undefined {
+  if (!Array.isArray(value) || value.length !== 4) return undefined;
+  const [focalMin, focalMax, apertureWide, apertureTele] = value.map(numberValue);
+  if (
+    focalMin === undefined || focalMax === undefined ||
+    apertureWide === undefined || apertureTele === undefined ||
+    focalMin <= 0 || focalMax < focalMin ||
+    apertureWide <= 0 || apertureTele <= 0
+  ) return undefined;
+
+  const format = (number: number) => Number(number.toFixed(1)).toString();
+  const focalRange = focalMin === focalMax
+    ? `${format(focalMin)}mm`
+    : `${format(focalMin)}-${format(focalMax)}mm`;
+  const apertureRange = apertureWide === apertureTele
+    ? `f/${format(apertureWide)}`
+    : `f/${format(apertureWide)}-${format(apertureTele)}`;
+  return `${focalRange} ${apertureRange}`;
+}
+
 export interface CameraCatalogItem {
   manufacturer: string;
   model: string;
@@ -306,11 +326,10 @@ export class ImageMetadataValidationService {
     );
     const photo = metadata.Photo;
     const lensMake = safeExifText(photo?.LensMake, 80);
-    const lensModel = safeExifText(photo?.LensModel, 160);
+    const lensModel = safeExifText(photo?.LensModel, 160)
+      ?? formatLensSpecification(photo?.LensSpecification);
     const rawLensId = toRecord(photo)?.LensIDNumber;
-    const lensIdNumber = typeof rawLensId === "number" && Number.isFinite(rawLensId)
-      ? String(rawLensId)
-      : safeExifText(rawLensId, 160) ?? lensModel;
+    const lensIdNumber = safeExifText(rawLensId, 160) ?? lensModel;
     const result: ImageCaptureMetadata = {
       ...(cameraMake ? { cameraMake } : {}),
       ...(cameraModel ? { cameraModel } : {}),

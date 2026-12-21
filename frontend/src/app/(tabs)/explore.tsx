@@ -34,6 +34,7 @@ export default function ExploreScreen() {
   const [visible, setVisible] = useState<Post[]>([]);
   const [loadingError, setLoadingError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -61,6 +62,19 @@ export default function ExploreScreen() {
       .catch((error) => setLoadingError(error instanceof Error ? error.message : 'Could not load photos.'))
       .finally(() => setLoading(false));
   }
+
+  const refreshResults = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const posts = await loadPosts(filter, query);
+      setVisible(posts);
+      setLoadingError('');
+    } catch (error) {
+      setLoadingError(error instanceof Error ? error.message : 'Could not refresh photos.');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [filter, loadPosts, query]);
 
   let emptyState;
   if (loadingError) {
@@ -105,6 +119,8 @@ export default function ExploreScreen() {
         header={header}
         emptyState={emptyState}
         onScroll={searchBarAnimation.onScroll}
+        refreshing={refreshing}
+        onRefresh={refreshResults}
       />
     </AppScreen>
   );

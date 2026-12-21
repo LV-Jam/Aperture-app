@@ -105,7 +105,7 @@ export default function PostForm({
         cameraMake: metadata.cameraMake ?? '',
         cameraModel: metadata.cameraModel ?? '',
         lensMake: metadata.lensMake ?? '',
-        lensModel: metadata.lensIdNumber ?? metadata.lensModel ?? '',
+        lensModel: metadata.lensModel ?? metadata.lensIdNumber ?? '',
       }));
       setVerifiedMetadata(metadata);
       setErrors({});

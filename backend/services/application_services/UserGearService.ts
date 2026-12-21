@@ -52,9 +52,9 @@ export function mergeCaptureGear(
     }
   }
 
-  const lensIdNumber = metadata.lensIdNumber?.trim() || metadata.lensModel;
-  if (lensIdNumber?.trim()) {
-    const value = lensIdNumber.trim();
+  const lens = metadata.lensModel?.trim() || metadata.lensIdNumber?.trim();
+  if (lens) {
+    const value = lens;
     const key = normalized(value);
     if (!seenLenses.has(key)) {
       seenLenses.add(key);

@@ -12,6 +12,9 @@ const { ImageProcessingService } = await import(
 const { ImageMetadataValidationService } = await import(
   "../dist/services/application_services/ImageMetadataValidationService.js"
 );
+const { formatLensSpecification } = await import(
+  "../dist/services/application_services/ImageMetadataValidationService.js"
+);
 const { mergeCaptureGear } = await import(
   "../dist/services/application_services/UserGearService.js"
 );
@@ -334,6 +337,13 @@ test("image EXIF camera, lens, and exposure values are preserved when equipment 
     iso: 400,
     shutterSeconds: 0.008,
   });
+
+  assert.equal(
+    formatLensSpecification([18, 200, 3.5, 5.6]),
+    "18-200mm f/3.5-5.6",
+  );
+  assert.equal(formatLensSpecification([50, 50, 1.8, 1.8]), "50mm f/1.8");
+  assert.equal(formatLensSpecification([18, 0, 3.5, 5.6]), undefined);
 });
 
 test("camera and lens suggestions are filtered by manufacturer and compatible mount", () => {
@@ -363,7 +373,7 @@ test("profile gear keeps cameras and lenses unique across different camera-lens 
     cameraMake: "Nikon",
     cameraModel: "D3200",
     lensModel: "Nikon AF-S 58mm",
-    lensIdNumber: "58mm",
+    lensIdNumber: "70mm",
   });
   const secondPost = mergeCaptureGear(firstPost.gearCameras, firstPost.gearLenses, {
     cameraMake: "Nikon",
@@ -382,7 +392,7 @@ test("profile gear keeps cameras and lenses unique across different camera-lens 
     { cameraMake: "Nikon", cameraModel: "D3200" },
     { cameraMake: "Nikon", cameraModel: "D200" },
   ]);
-  assert.deepEqual(thirdPost.gearLenses, ["58mm", "70-300mm"]);
+  assert.deepEqual(thirdPost.gearLenses, ["Nikon AF-S 58mm", "Nikon AF-P 70-300mm"]);
 });
 
 test("storage initialization creates the bucket and applies public-read policy", async () => {

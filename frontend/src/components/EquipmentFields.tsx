@@ -322,8 +322,8 @@ export function CaptureMetadataSummary({
     metadata.cameraModel
       ? `Camera: ${metadata.cameraModel}`
       : '',
-    metadata.lensIdNumber || metadata.lensModel
-      ? `Lens: ${metadata.lensIdNumber || metadata.lensModel}`
+    metadata.lensModel || metadata.lensIdNumber
+      ? `Lens: ${metadata.lensModel || metadata.lensIdNumber}`
       : '',
     [
       metadata.focalLengthMm === undefined ? '' : `${metadata.focalLengthMm} mm`,

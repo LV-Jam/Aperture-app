@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { prisma } from "../database.js";
@@ -112,6 +113,12 @@ function routeParam(request: Request, name: string): string {
   const value = request.params[name];
   if (typeof value !== "string") throw new ApiError(400, "Invalid route parameter");
   return value;
+}
+
+function cacheBustedImageUri(uri: string): string {
+  const imageUrl = new URL(uri);
+  imageUrl.searchParams.set("v", randomUUID());
+  return imageUrl.toString();
 }
 
 function userId(request: Request): string {
@@ -349,7 +356,7 @@ router.patch("/:postId", validateSchema(updatePostSchema), async (request, respo
 
   const imageChanged = request.body.imageUri !== undefined && request.body.imageUri !== existing.imageUri;
   const selectedAssetId = request.body.imageAssetId ?? existing.imageAssetId;
-  const selectedImageUri = request.body.imageUri ?? existing.imageUri;
+  let selectedImageUri = request.body.imageUri ?? existing.imageUri;
   if (imageChanged && request.body.imageAssetId === undefined) {
     throw new ApiError(400, "A new uploaded image asset is required when changing a photo");
   }
@@ -360,7 +367,7 @@ router.patch("/:postId", validateSchema(updatePostSchema), async (request, respo
         ownerId: currentUserId,
         imageUri: selectedImageUri,
       },
-      select: { id: true, originalKey: true, displayKey: true, metadata: true },
+      select: { id: true, originalKey: true, displayKey: true, imageUri: true, metadata: true },
     })
     : null;
   if (selectedAssetId && !asset) throw new ApiError(400, "Uploaded image asset is invalid");
@@ -390,24 +397,67 @@ router.patch("/:postId", validateSchema(updatePostSchema), async (request, respo
     const original = await objectStorage.getPrivateObject(asset.originalKey);
     const display = await imageProcessing.createDisplayImage(original, rotation);
     await objectStorage.putObject(asset.displayKey, display, "image/webp");
+    if (rotation !== existing.rotation) {
+      selectedImageUri = cacheBustedImageUri(asset.imageUri);
+    }
   }
 
-  const post = await prisma.post.update({
-    where: { id: existing.id },
-    data: {
-      ...(request.body.title === undefined ? {} : { title: request.body.title }),
-      ...(request.body.description === undefined ? {} : { description: request.body.description }),
-      ...(request.body.category === undefined ? {} : { category: categoryToDatabase(request.body.category) }),
-      ...(request.body.aspectRatio === undefined ? {} : { aspectRatio: request.body.aspectRatio }),
-      imageUri: selectedImageUri,
-      imageAssetId: selectedAssetId,
-      captureMetadata: toJsonMetadata(captureMetadata),
-      camera,
-      rotation,
-    },
-    include: postSelection(currentUserId),
+  const updated = await prisma.$transaction(async (transaction) => {
+    let gearCameras: z.infer<typeof cameraGearSchema>[] | undefined;
+    let gearLenses: string[] | undefined;
+    if (asset) {
+      const user = await transaction.user.findUnique({
+        where: { id: currentUserId },
+        select: { gearCameras: true, gearLenses: true },
+      });
+      if (!user) throw new ApiError(404, "User not found");
+      const currentGear = z.array(cameraGearSchema).parse(user.gearCameras);
+      const currentLenses = z.array(lensGearSchema).parse(user.gearLenses);
+      const mergedGear = mergeCaptureGear(currentGear, currentLenses, captureMetadata);
+      gearCameras = mergedGear.gearCameras;
+      gearLenses = mergedGear.gearLenses;
+      if (mergedGear.changed) {
+        await transaction.user.update({
+          where: { id: currentUserId },
+          data: {
+            gearCameras: gearCameras.map((item) => ({
+              cameraMake: item.cameraMake,
+              cameraModel: item.cameraModel,
+            })),
+            gearLenses,
+          },
+        });
+      }
+      if (selectedImageUri !== asset.imageUri) {
+        await transaction.imageAsset.update({
+          where: { id: asset.id },
+          data: { imageUri: selectedImageUri },
+        });
+      }
+    }
+
+    const post = await transaction.post.update({
+      where: { id: existing.id },
+      data: {
+        ...(request.body.title === undefined ? {} : { title: request.body.title }),
+        ...(request.body.description === undefined ? {} : { description: request.body.description }),
+        ...(request.body.category === undefined ? {} : { category: categoryToDatabase(request.body.category) }),
+        ...(request.body.aspectRatio === undefined ? {} : { aspectRatio: request.body.aspectRatio }),
+        imageUri: selectedImageUri,
+        imageAssetId: selectedAssetId,
+        captureMetadata: toJsonMetadata(captureMetadata),
+        camera,
+        rotation,
+      },
+      include: postSelection(currentUserId),
+    });
+    return { post, gearCameras, gearLenses };
   });
-  response.json({ post: serializePost(post) });
+  response.json({
+    post: serializePost(updated.post),
+    ...(updated.gearCameras ? { gearCameras: updated.gearCameras } : {}),
+    ...(updated.gearLenses ? { gearLenses: updated.gearLenses } : {}),
+  });
 });
 
 router.delete("/:postId", async (request, response) => {
