@@ -177,3 +177,9 @@ AI tools were used to assist with implementation, debugging, and documentation.
 This included help with Expo and backend integration, image metadata and
 rotation behavior, and UI adjustments. The backend test suite, frontend
 TypeScript check, and targeted lint checks were used during development.
+
+
+## Submission commit
+
+- [Youtube link](https://youtu.be/iYsEZHV2yUE)
+- [Final Phase]()
