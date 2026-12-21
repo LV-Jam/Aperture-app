@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { Post, User } from '@/types/models';
 import { formatCount } from '@/utils/feed';
+import { getReachableImageUri } from '@/api/client';
 
 type PostCardProps = {
   post: Post;
@@ -28,7 +29,7 @@ export default function PostCard({ post, author, likeCount, isLiked, onPress, on
         onPress={() => onPress(post.id)}
         style={({ pressed }) => pressed && styles.pressed}>
         <Image
-          source={{ uri: post.imageUri }}
+          source={{ uri: getReachableImageUri(post.imageUri) }}
           style={[styles.image, { aspectRatio: post.aspectRatio }]}
           contentFit="cover"
           transition={200}

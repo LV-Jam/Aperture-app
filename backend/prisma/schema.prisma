@@ -16,9 +16,23 @@ enum SkillLevel {
 enum PostCategory {
   Landscape
   Portrait
+  Wildlife
   Street
+  Documentary
+  Sports
+  Product
+  Fashion
+  Event
   Nature
   Architecture
+  Macro
+  Travel
+  Food
+  Aerial
+  Underwater
+  Astrophotography
+  Fine_Art
+  Abstract
   Night
 }
 
@@ -38,6 +52,8 @@ model User {
   bio          String      @default("") @db.VarChar(150)
   level        SkillLevel  @default(Learner)
   gear         String      @default("") @db.VarChar(60)
+  gearCameras  Json        @default("[]")
+  gearLenses   Json        @default("[]")
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   posts        Post[]
@@ -47,26 +63,45 @@ model User {
   following    Follow[]    @relation("Follower")
   followers    Follow[]    @relation("Followee")
   otps         Otp[]
+  imageAssets  ImageAsset[]
 }
 
 model Post {
   id            String       @id @default(cuid())
   authorId      String
+  imageAssetId  String?      @unique
   title         String       @db.VarChar(60)
   description   String       @default("") @db.VarChar(500)
   imageUri      String
   aspectRatio   Float
   category      PostCategory
   camera        String       @default("") @db.VarChar(80)
+  captureMetadata Json       @default("{}")
+  rotation      Int          @default(0)
   createdAt     DateTime     @default(now())
   baseLikeCount Int          @default(0)
   author        User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  imageAsset    ImageAsset?  @relation(fields: [imageAssetId], references: [id], onDelete: SetNull)
   comments      Comment[]
   likes         Like[]
   savedBy       SavedPost[]
 
   @@index([createdAt])
   @@index([authorId, createdAt])
+}
+
+model ImageAsset {
+  id          String   @id @default(cuid())
+  ownerId     String
+  originalKey String   @unique
+  displayKey  String   @unique
+  imageUri    String
+  metadata    Json
+  createdAt   DateTime @default(now())
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  post        Post?
+
+  @@index([ownerId, createdAt])
 }
 
 model Comment {

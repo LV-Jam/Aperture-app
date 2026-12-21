@@ -7,6 +7,8 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
 import CommentItem from '@/components/CommentItem';
+import { CaptureMetadataSummary } from '@/components/EquipmentFields';
+import PhotoOptionsMenu from '@/components/PhotoOptionsMenu';
 import StateMessage from '@/components/StateMessage';
 import TextField from '@/components/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
@@ -17,11 +19,12 @@ import { commentSchema } from '@/schemas/postSchema';
 import { confirmAction } from '@/utils/confirm';
 import { formatCount, timeAgo } from '@/utils/feed';
 import { goBack } from '@/utils/navigation';
+import { getReachableImageUri } from '@/api/client';
 
 export default function PostDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, currentUser, getPost, getUser, getLikeCount, toggleLike, toggleSave, toggleFollow, deletePost, addComment,
-    deleteComment, loadPost, loadComments, isFollowing, getActionError } =
+    deleteComment, loadPost, loadComments, isFollowing, getActionError, downloadPost } =
     useApp();
   const { showToast } = useToast();
 
@@ -30,6 +33,7 @@ export default function PostDetailsScreen() {
   const [posting, setPosting] = useState(false);
   const [detailLoaded, setDetailLoaded] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [downloading, setDownloading] = useState(false);
   useEffect(() => {
     let active = true;
     Promise.all([loadPost(id), loadComments(id)])
@@ -75,6 +79,13 @@ export default function PostDetailsScreen() {
     const saved = await toggleFollow(post!.authorId);
     if (!saved) showToast('Could not update who you follow.', 'error');
     else showToast(followingAuthor ? `Unfollowed ${author?.name}` : `Following ${author?.name}`);
+  }
+
+  async function handleDownload() {
+    setDownloading(true);
+    const saved = await downloadPost(post!.id);
+    setDownloading(false);
+    showToast(saved ? 'Photo saved to your library.' : getActionError(), saved ? 'success' : 'error');
   }
 
   function openProfile(userId: string) {
@@ -134,7 +145,7 @@ export default function PostDetailsScreen() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={90}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Image
-          source={{ uri: post.imageUri }}
+          source={{ uri: getReachableImageUri(post.imageUri) }}
           style={[styles.image, { aspectRatio: post.aspectRatio }]}
           contentFit="contain"
           transition={200}
@@ -166,6 +177,7 @@ export default function PostDetailsScreen() {
                   onPress={handleFollow}
                 />
               )}
+              <PhotoOptionsMenu loading={downloading} onDownload={handleDownload} />
             </View>
           )}
 
@@ -198,16 +210,11 @@ export default function PostDetailsScreen() {
           {/* Text */}
           <Text style={styles.title}>{post.title}</Text>
           {post.description ? <Text style={styles.description}>{post.description}</Text> : null}
+          <CaptureMetadataSummary metadata={post.captureMetadata ?? {}} verified={false} />
           <View style={styles.tags}>
             <View style={styles.tag}>
               <Text style={styles.tagText}>{post.category}</Text>
             </View>
-            {post.camera ? (
-              <View style={styles.tag}>
-                <Ionicons name="camera-outline" size={14} color={colors.textMuted} />
-                <Text style={styles.tagText}>{post.camera}</Text>
-              </View>
-            ) : null}
           </View>
 
           {/* Owner actions */}

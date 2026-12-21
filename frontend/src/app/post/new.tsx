@@ -10,8 +10,8 @@ export default function NewPostScreen() {
   const { addPost, getActionError } = useApp();
   const { showToast } = useToast();
 
-  async function handleSubmit(values: PostValues, aspectRatio: number) {
-    const post = await addPost(values, aspectRatio);
+  async function handleSubmit(values: PostValues, aspectRatio: number, rotation: number) {
+    const post = await addPost(values, aspectRatio, rotation);
     if (!post) return false;
 
     // Replace the form with the new post, so Back returns to where the user started.

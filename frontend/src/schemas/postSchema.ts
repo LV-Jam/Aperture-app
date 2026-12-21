@@ -4,6 +4,7 @@ import { CATEGORIES } from '@/types/models';
 
 export const postSchema = z.object({
   imageUri: z.string().min(1, { error: 'Choose a photo to share.' }),
+  imageAssetId: z.string().optional(),
   title: z
     .string()
     .trim()
@@ -13,11 +14,11 @@ export const postSchema = z.object({
     .string()
     .trim()
     .max(500, { error: 'Keep the description under 500 characters.' }),
-  category: z.enum(CATEGORIES, { error: 'Pick a category.' }),
-  camera: z
-    .string()
-    .trim()
-    .max(80, { error: 'Keep the camera details under 80 characters.' }),
+  category: z.enum([...CATEGORIES, 'Night'], { error: 'Pick a category.' }),
+  cameraMake: z.string().trim().max(80),
+  cameraModel: z.string().trim().max(120),
+  lensMake: z.string().trim().max(80),
+  lensModel: z.string().trim().max(160),
 });
 
 export type PostValues = z.infer<typeof postSchema>;

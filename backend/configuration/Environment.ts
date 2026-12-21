@@ -21,7 +21,7 @@ const environmentSchema = z.object({
       { message: "Must be a PostgreSQL connection URL" },
     ),
   JWT_ACCESS_TOKEN_SECRET: z.string().trim().min(32),
-  JWT_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  JWT_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
   OTP_HMAC_SECRET: z.string().trim().min(32),
   OTP_TTL_SECONDS: z.coerce.number().int().positive().default(600),
   SMTP_HOST: z.string().trim().min(1).default("localhost"),
@@ -36,10 +36,22 @@ const environmentSchema = z.object({
     .max(63)
     .regex(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/)
     .default("aperture-images"),
+  S3_ORIGINALS_BUCKET: z
+    .string()
+    .min(3)
+    .max(63)
+    .regex(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/)
+    .default("aperture-originals"),
   S3_ACCESS_KEY_ID: z.string().trim().min(1),
   S3_SECRET_ACCESS_KEY: z.string().trim().min(1),
   IMAGE_WEBP_QUALITY: z.coerce.number().int().min(1).max(100).default(82),
-});
+}).refine(
+  (environment) => environment.S3_BUCKET !== environment.S3_ORIGINALS_BUCKET,
+  {
+    path: ["S3_ORIGINALS_BUCKET"],
+    message: "Must differ from the public S3_BUCKET",
+  },
+);
 
 export function parseEnvironment(environment: NodeJS.ProcessEnv = process.env) {
   const parsedEnvironment = environmentSchema.safeParse(environment);

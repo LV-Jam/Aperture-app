@@ -25,6 +25,11 @@ export const profileSchema = z.object({
     .string()
     .trim()
     .max(60, { error: 'Keep your gear under 60 characters.' }),
+  gearCameras: z.array(z.object({
+    cameraMake: z.string().trim().max(80),
+    cameraModel: z.string().trim().min(1, { error: 'Choose a camera model.' }).max(120),
+  })),
+  gearLenses: z.array(z.string().trim().min(1, { error: 'Enter a lens.' }).max(160)),
 });
 
 export type ProfileValues = z.infer<typeof profileSchema>;

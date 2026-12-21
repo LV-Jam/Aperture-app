@@ -4,14 +4,17 @@ import { Environment } from "./configuration/Environment.js";
 import { ApiError } from "./errors/ApiError.js";
 import { decodeAccessToken } from "./middleware/authentication.js";
 import authRoutes from "./routes/authRoutes.js";
+import equipmentRoutes from "./routes/equipmentRoutes.js";
 import mediaRoutes from "./routes/mediaRoutes.js";
 import postRoutes from "./routes/postRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import { ObjectStorageService } from "./services/external_services/ObjectStorageService.js";
+import cors from "cors";
 
 const app = express();
 const objectStorage = new ObjectStorageService();
 
+app.use(cors());
 app.disable("x-powered-by");
 app.use(express.json({ limit: "2mb" }));
 app.use(decodeAccessToken);
@@ -19,6 +22,7 @@ app.get("/health", (_request, response) => {
   response.status(200).json({ status: "ok" });
 });
 app.use("/auth", authRoutes);
+app.use("/equipment", equipmentRoutes);
 app.use("/media/images", mediaRoutes);
 app.use("/posts", postRoutes);
 app.use("/users", userRoutes);
@@ -67,7 +71,10 @@ app.use(errorHandler);
 
 for (let attempt = 1; attempt <= 10; attempt += 1) {
   try {
-    await objectStorage.ensureBucketExistsAndIsPublic();
+    await Promise.all([
+      objectStorage.ensureBucketExistsAndIsPublic(),
+      objectStorage.ensurePrivateBucketExists(),
+    ]);
     break;
   } catch (error) {
     if (attempt === 10) throw error;

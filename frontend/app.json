@@ -38,6 +38,13 @@
         {
           "photosPermission": "Aperture needs access to your photos so you can share them."
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Aperture saves photos you download to your library."
+        }
       ]
     ],
     "experiments": {

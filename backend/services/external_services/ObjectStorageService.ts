@@ -1,6 +1,7 @@
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadBucketCommand,
   PutBucketPolicyCommand,
   PutObjectCommand,
@@ -90,6 +91,25 @@ export class ObjectStorageService {
     );
   }
 
+  async ensurePrivateBucketExists(): Promise<void> {
+    try {
+      await this.client.send(
+        new HeadBucketCommand({ Bucket: Environment.S3_ORIGINALS_BUCKET }),
+      );
+      return;
+    } catch (error) {
+      if (!isBucketNotFound(error)) throw error;
+    }
+
+    try {
+      await this.client.send(
+        new CreateBucketCommand({ Bucket: Environment.S3_ORIGINALS_BUCKET }),
+      );
+    } catch (error) {
+      if (!isBucketAlreadyCreated(error)) throw error;
+    }
+  }
+
   async putObject(
     key: string,
     body: Buffer,
@@ -105,6 +125,28 @@ export class ObjectStorageService {
     );
 
     return this.getPublicObjectUrl(key);
+  }
+
+  async putPrivateObject(key: string, body: Buffer, contentType: string): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: Environment.S3_ORIGINALS_BUCKET,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+  }
+
+  async getPrivateObject(key: string): Promise<Buffer> {
+    const result = await this.client.send(
+      new GetObjectCommand({
+        Bucket: Environment.S3_ORIGINALS_BUCKET,
+        Key: key,
+      }),
+    );
+    if (!result.Body) throw new Error("Stored original image has no body");
+    return Buffer.from(await result.Body.transformToByteArray());
   }
 
   async deleteObject(key: string): Promise<void> {

@@ -26,6 +26,15 @@ export default function ProfileHeader({
   isFollowing,
   onToggleFollow,
 }: ProfileHeaderProps) {
+  const cameraModels = [...new Map(user.gearCameras
+    .map((item) => item.cameraModel.trim())
+    .filter(Boolean)
+    .map((model) => [model.normalize('NFKC').toLocaleLowerCase(), model])).values()];
+  const lensIds = [...new Map(user.gearLenses
+    .map((lens) => lens.trim())
+    .filter(Boolean)
+    .map((lens) => [lens.normalize('NFKC').toLocaleLowerCase(), lens])).values()];
+
   return (
     <View style={styles.header}>
       <View style={styles.top}>
@@ -40,7 +49,15 @@ export default function ProfileHeader({
       </View>
 
       <Text style={styles.bio}>{user.bio}</Text>
-      <Text style={styles.gear}>📷 {user.gear}</Text>
+      {cameraModels.length > 0 ? (
+        <Text style={styles.gear}>Cameras: {cameraModels.join(' · ')}</Text>
+      ) : null}
+      {lensIds.length > 0 ? (
+        <Text style={styles.gear}>Lenses: {lensIds.join(' · ')}</Text>
+      ) : null}
+      {cameraModels.length === 0 && lensIds.length === 0 && user.gear
+        ? <Text style={styles.gear}>Cameras: {user.gear}</Text>
+        : null}
 
       <View style={styles.stats}>
         <Stat value={postCount} label={postCount === 1 ? 'Post' : 'Posts'} />

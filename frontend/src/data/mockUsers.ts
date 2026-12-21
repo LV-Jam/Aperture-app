@@ -16,6 +16,8 @@ export const MOCK_USERS: User[] = [
     bio: 'Learning to see light. Phone first, mirrorless when I can.',
     level: 'Learner',
     gear: 'Pixel 9 · Fujifilm X-T30',
+    gearCameras: [],
+    gearLenses: [],
     followerCount: 48,
   },
   {
@@ -27,6 +29,8 @@ export const MOCK_USERS: User[] = [
     bio: 'Mountains, fog and long walks. Landscape photographer from Bavaria.',
     level: 'Pro',
     gear: 'Nikon Z7 II',
+    gearCameras: [],
+    gearLenses: [],
     followerCount: 12400,
   },
   {
@@ -38,6 +42,8 @@ export const MOCK_USERS: User[] = [
     bio: 'City lines, strangers and shadows.',
     level: 'Hobbyist',
     gear: 'Ricoh GR III',
+    gearCameras: [],
+    gearLenses: [],
     followerCount: 3150,
   },
   {
@@ -49,6 +55,8 @@ export const MOCK_USERS: User[] = [
     bio: 'Portraits in natural light. Happy to give feedback on yours.',
     level: 'Pro',
     gear: 'Sony A7 IV',
+    gearCameras: [],
+    gearLenses: [],
     followerCount: 8900,
   },
   {
@@ -60,6 +68,8 @@ export const MOCK_USERS: User[] = [
     bio: 'Wildlife and patience. Mostly patience.',
     level: 'Hobbyist',
     gear: 'Canon R7 · 100-500mm',
+    gearCameras: [],
+    gearLenses: [],
     followerCount: 2210,
   },
   {
@@ -71,6 +81,8 @@ export const MOCK_USERS: User[] = [
     bio: 'Night skies and city lights. Shooting on my phone for now.',
     level: 'Learner',
     gear: 'iPhone 16 Pro',
+    gearCameras: [],
+    gearLenses: [],
     followerCount: 640,
   },
 ];

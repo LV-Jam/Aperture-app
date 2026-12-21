@@ -27,8 +27,8 @@ export default function EditPostScreen() {
     );
   }
 
-  async function handleSubmit(values: PostValues, aspectRatio: number) {
-    const saved = await updatePost(id, values, aspectRatio);
+  async function handleSubmit(values: PostValues, aspectRatio: number, rotation: number) {
+    const saved = await updatePost(id, values, aspectRatio, rotation);
     if (!saved) return false;
     goBack();
     showToast('Changes saved');
@@ -39,12 +39,18 @@ export default function EditPostScreen() {
     <PostForm
       initialValues={{
         imageUri: post.imageUri,
+        imageAssetId: post.imageAssetId ?? undefined,
         title: post.title,
         description: post.description,
         category: post.category,
-        camera: post.camera,
+        cameraMake: post.captureMetadata?.cameraMake ?? '',
+        cameraModel: post.captureMetadata?.cameraModel ?? '',
+        lensMake: post.captureMetadata?.lensMake ?? '',
+        lensModel: post.captureMetadata?.lensModel ?? '',
       }}
-      initialAspectRatio={post.aspectRatio}
+      initialAspectRatio={post.rotation && post.rotation % 180 !== 0 ? 1 / post.aspectRatio : post.aspectRatio}
+      initialRotation={post.rotation ?? 0}
+      initialVerifiedMetadata={post.verifiedMetadata}
       submitLabel="Save"
       onSubmit={handleSubmit}
       onCancel={goBack}

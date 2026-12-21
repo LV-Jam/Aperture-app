@@ -4,6 +4,7 @@ import { prisma } from "../database.js";
 import { ApiError } from "../errors/ApiError.js";
 import { requireAuth } from "../middleware/authentication.js";
 import { validateSchema } from "../middleware/validateSchema.js";
+import { mergeCaptureGear } from "../services/application_services/UserGearService.js";
 
 const profileSchema = z.object({
   avatarUri: z.string().optional(),
@@ -12,6 +13,11 @@ const profileSchema = z.object({
   bio: z.string().trim().max(150),
   level: z.enum(["Learner", "Hobbyist", "Pro"]),
   gear: z.string().trim().max(60),
+  gearCameras: z.array(z.object({
+    cameraMake: z.string().trim().max(80),
+    cameraModel: z.string().trim().min(1).max(120),
+  }).strict()).default([]),
+  gearLenses: z.array(z.string().trim().min(1).max(160)).default([]),
 }).strict();
 
 const router = Router();
@@ -28,6 +34,10 @@ function routeParam(request: Request, name: string): string {
   return value;
 }
 
+function categoryFromDatabase(category: string): string {
+  return category === "Fine_Art" ? "Fine art" : category;
+}
+
 function profileSelection() {
   return {
     id: true,
@@ -39,6 +49,8 @@ function profileSelection() {
     bio: true,
     level: true,
     gear: true,
+    gearCameras: true,
+    gearLenses: true,
     _count: { select: { followers: true, following: true, posts: true } },
   } as const;
 }
@@ -53,6 +65,8 @@ function serializeUser(user: {
   bio: string;
   level: string;
   gear: string;
+  gearCameras: unknown;
+  gearLenses: unknown;
   _count: { followers: number; following: number; posts: number };
 }) {
   return {
@@ -65,6 +79,8 @@ function serializeUser(user: {
     bio: user.bio,
     level: user.level,
     gear: user.gear,
+    gearCameras: user.gearCameras,
+    gearLenses: user.gearLenses,
     followerCount: user._count.followers,
     followingCount: user._count.following,
     postCount: user._count.posts,
@@ -77,12 +93,15 @@ router.get("/me/saved-posts", async (request, response) => {
     include: {
       author: { select: { id: true, name: true, handle: true, avatarUri: true, avatarColor: true } },
       _count: { select: { likes: true, comments: true } },
+      imageAsset: { select: { metadata: true } },
     },
     orderBy: { createdAt: "desc" },
   });
   response.json({
     posts: savedPosts.map((post) => ({
       ...post,
+      category: categoryFromDatabase(post.category),
+      verifiedMetadata: post.imageAsset?.metadata ?? {},
       baseLikeCount: post.baseLikeCount + post._count.likes,
       createdAt: post.createdAt.toISOString(),
     })),
@@ -90,11 +109,18 @@ router.get("/me/saved-posts", async (request, response) => {
 });
 
 router.patch("/me", validateSchema(profileSchema), async (request, response) => {
-  const { avatarUri, ...profile } = request.body as z.infer<typeof profileSchema>;
+  const { avatarUri, gearCameras, gearLenses, ...profile } = request.body as z.infer<typeof profileSchema>;
+  const gear = mergeCaptureGear(gearCameras, gearLenses, {});
+  const gearCamerasJson: Record<string, string>[] = gear.gearCameras.map((camera) => ({
+    cameraMake: camera.cameraMake,
+    cameraModel: camera.cameraModel,
+  }));
   const user = await prisma.user.update({
     where: { id: currentUserId(request) },
     data: {
       ...profile,
+      gearCameras: gearCamerasJson,
+      gearLenses: gear.gearLenses,
       ...(avatarUri === undefined ? {} : { avatarUri: avatarUri || null }),
     },
     select: profileSelection(),
@@ -108,12 +134,15 @@ router.get("/:userId/posts", async (request, response) => {
     include: {
       author: { select: { id: true, name: true, handle: true, avatarUri: true, avatarColor: true } },
       _count: { select: { likes: true, comments: true } },
+      imageAsset: { select: { metadata: true } },
     },
     orderBy: { createdAt: "desc" },
   });
   response.json({
     posts: posts.map((post) => ({
       ...post,
+      category: categoryFromDatabase(post.category),
+      verifiedMetadata: post.imageAsset?.metadata ?? {},
       baseLikeCount: post.baseLikeCount + post._count.likes,
       createdAt: post.createdAt.toISOString(),
     })),

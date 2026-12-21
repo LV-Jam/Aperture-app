@@ -4,7 +4,7 @@ import { z } from 'zod';
 export function getFieldErrors<T>(error: z.ZodError<T>) {
   const errors: Record<string, string> = {};
   for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? 'form');
+    const field = issue.path.length > 0 ? issue.path.map(String).join('.') : 'form';
     if (!errors[field]) {
       errors[field] = issue.message;
     }

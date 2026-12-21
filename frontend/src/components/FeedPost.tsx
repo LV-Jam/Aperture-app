@@ -6,6 +6,7 @@ import Avatar from "@/components/Avatar"
 import { colors, fontSize, spacing } from '@/constants/theme';
 import { Post, User } from '@/types/models';
 import { formatCount, timeAgo } from '@/utils/feed';
+import { getReachableImageUri } from '@/api/client';
 
 type FeedPostProps = {
   post: Post;
@@ -74,7 +75,7 @@ export default function FeedPost({
       {/* Photo */}
       <Pressable accessibilityRole="button" accessibilityLabel={`Open ${post.title}`} onPress={() => onOpenPost(post.id)}>
         <Image
-          source={{ uri: post.imageUri }}
+          source={{ uri: getReachableImageUri(post.imageUri) }}
           style={[styles.image, { aspectRatio: Math.max(post.aspectRatio, TALLEST_ASPECT_RATIO) }]}
           contentFit="cover"
           transition={200}

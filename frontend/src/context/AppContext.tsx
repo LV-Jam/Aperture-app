@@ -1,10 +1,10 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { ApiError, api, uploadImage } from '@/api/client';
+import { ApiError, api, downloadPostImage, inspectImage, uploadImage } from '@/api/client';
 import { PostValues } from '@/schemas/postSchema';
 import { ProfileValues } from '@/schemas/profileSchema';
 import { clearSession, loadSession, loadTourSeen, saveSession, saveTourSeen } from '@/storage/appStorage';
-import { AppData, Category, Comment, Post, Session, User } from '@/types/models';
+import { AppData, CameraGear, CaptureMetadata, CatalogCamera, CatalogLens, Category, Comment, Post, Session, User } from '@/types/models';
 
 export type FeedFilter = 'All' | 'Following' | Category;
 
@@ -29,6 +29,7 @@ type AppContextValue = {
   requestPasswordReset: (email: string) => Promise<void>;
   confirmPasswordReset: (email: string, otp: string, newPassword: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  downloadPost: (postId: string) => Promise<boolean>;
   logout: () => Promise<boolean>;
   loadPosts: (filter?: FeedFilter, query?: string) => Promise<Post[]>;
   loadPost: (postId: string) => Promise<Post>;
@@ -37,8 +38,12 @@ type AppContextValue = {
   loadUserPosts: (userId: string) => Promise<Post[]>;
   loadSavedPosts: () => Promise<Post[]>;
   isFollowing: (userId: string) => boolean;
-  addPost: (values: PostValues, aspectRatio: number) => Promise<Post | null>;
-  updatePost: (postId: string, values: PostValues, aspectRatio: number) => Promise<boolean>;
+  inspectPhoto: (uri: string) => Promise<CaptureMetadata | null>;
+  loadEquipmentManufacturers: () => Promise<string[]>;
+  loadEquipmentCameras: (manufacturer: string) => Promise<CatalogCamera[]>;
+  loadEquipmentLenses: (manufacturer: string, model: string) => Promise<CatalogLens[]>;
+  addPost: (values: PostValues, aspectRatio: number, rotation: number) => Promise<Post | null>;
+  updatePost: (postId: string, values: PostValues, aspectRatio: number, rotation: number) => Promise<boolean>;
   deletePost: (postId: string) => Promise<boolean>;
   toggleLike: (postId: string) => Promise<boolean>;
   toggleSave: (postId: string) => Promise<boolean>;
@@ -56,6 +61,8 @@ const EMPTY_USER: User = {
   bio: '',
   level: 'Learner',
   gear: '',
+  gearCameras: [],
+  gearLenses: [],
   followerCount: 0,
   followingCount: 0,
   postCount: 0,
@@ -101,6 +108,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<Session | null>(null);
   const dataRef = useRef<AppData>(EMPTY_DATA);
   const lastActionError = useRef('The request failed. Please try again.');
+  const equipmentManufacturers = useRef<string[] | null>(null);
+  const equipmentCameras = useRef(new Map<string, CatalogCamera[]>());
+  const equipmentLenses = useRef(new Map<string, CatalogLens[]>());
 
   function setAppData(next: AppData) {
     dataRef.current = next;
@@ -236,6 +246,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   async function changePassword(currentPassword: string, newPassword: string) {
     await api.post('/auth/change-password', token(), { currentPassword, newPassword }, onUnauthorized);
   }
+  async function downloadPost(postId: string) {
+    try {
+      const post = getPost(postId);
+      if (!post) throw new Error('This photo is no longer available. Refresh the feed.');
+      await downloadPostImage(post.id, post.title, token(), onUnauthorized);
+      return true;
+    } catch (error) {
+      rememberError(error);
+      return false;
+    }
+  }
   async function logout() {
     try {
       if (sessionRef.current?.accessToken) {
@@ -270,6 +291,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     return posts;
   }, [onUnauthorized]);
+  const loadEquipmentManufacturers = useCallback(async () => {
+    if (equipmentManufacturers.current) return equipmentManufacturers.current;
+    const result = await api.get<{ manufacturers: string[] }>('/equipment/manufacturers', token(), onUnauthorized);
+    equipmentManufacturers.current = result.manufacturers;
+    return result.manufacturers;
+  }, [onUnauthorized]);
+  const loadEquipmentCameras = useCallback(async (manufacturer: string) => {
+    const key = manufacturer.toLowerCase();
+    const cached = equipmentCameras.current.get(key);
+    if (cached) return cached;
+    const params = new URLSearchParams({ manufacturer });
+    const result = await api.get<{ cameras: CatalogCamera[] }>(`/equipment/cameras?${params}`, token(), onUnauthorized);
+    equipmentCameras.current.set(key, result.cameras);
+    return result.cameras;
+  }, [onUnauthorized]);
+  const loadEquipmentLenses = useCallback(async (manufacturer: string, model: string) => {
+    const key = `${manufacturer.toLowerCase()}:${model.toLowerCase()}`;
+    const cached = equipmentLenses.current.get(key);
+    if (cached) return cached;
+    const params = new URLSearchParams({ manufacturer, model });
+    const result = await api.get<{ lenses: CatalogLens[] }>(`/equipment/lenses?${params}`, token(), onUnauthorized);
+    equipmentLenses.current.set(key, result.lenses);
+    return result.lenses;
+  }, [onUnauthorized]);
+  async function inspectPhoto(uri: string) {
+    try {
+      return await inspectImage(uri, token(), onUnauthorized);
+    } catch (error) {
+      rememberError(error);
+      return null;
+    }
+  }
   const loadPost = useCallback(async (postId: string) => {
     const result = await api.get<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, token(), onUnauthorized);
     const post = asPost(result.post);
@@ -338,24 +391,76 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     return posts;
   }, [onUnauthorized]);
-  async function addPost(values: PostValues, aspectRatio: number) {
+  async function addPost(values: PostValues, aspectRatio: number, rotation: number) {
     try {
-      const imageUri = await uploadImage(values.imageUri, token(), onUnauthorized);
-      const result = await api.post<{ post: Post }>('/posts', token(), { ...values, imageUri, aspectRatio }, onUnauthorized);
+      const image = values.imageAssetId
+        ? { imageUri: values.imageUri, imageAssetId: values.imageAssetId }
+        : await uploadImage(values.imageUri, token(), onUnauthorized);
+      const result = await api.post<{
+        post: Post;
+        gearCameras?: CameraGear[];
+        gearLenses?: string[];
+      }>(
+        '/posts',
+        token(),
+        {
+          ...values,
+          imageUri: image.imageUri,
+          imageAssetId: image.imageAssetId,
+          aspectRatio,
+          rotation,
+        },
+        onUnauthorized,
+      );
       const post = asPost(result.post);
-      setAppData({ ...dataRef.current, posts: [post, ...dataRef.current.posts.filter((item) => item.id !== post.id)] });
+      const current = dataRef.current;
+      const gearCameras = result.gearCameras;
+      const gearLenses = result.gearLenses;
+      const profile = gearCameras || gearLenses
+        ? {
+          ...current.profile,
+          ...(gearCameras ? { gearCameras } : {}),
+          ...(gearLenses ? { gearLenses } : {}),
+        }
+        : current.profile;
+      setAppData({
+        ...current,
+        profile,
+        posts: [post, ...current.posts.filter((item) => item.id !== post.id)],
+      });
+      if (gearCameras || gearLenses) {
+        setUsers((existing) => existing.map((user) =>
+          user.id === profile.id ? {
+            ...user,
+            ...(gearCameras ? { gearCameras } : {}),
+            ...(gearLenses ? { gearLenses } : {}),
+          } : user,
+        ));
+      }
       return post;
     } catch (error) {
       rememberError(error);
       return null;
     }
   }
-  async function updatePost(postId: string, values: PostValues, aspectRatio: number) {
+  async function updatePost(postId: string, values: PostValues, aspectRatio: number, rotation: number) {
     try {
       const existing = getPost(postId);
-      const imageUri = existing?.imageUri === values.imageUri ? values.imageUri : await uploadImage(values.imageUri, token(), onUnauthorized);
+      const sameImage = existing?.imageUri === values.imageUri;
+      const image = sameImage
+        ? { imageUri: values.imageUri, ...(values.imageAssetId ? { imageAssetId: values.imageAssetId } : {}) }
+        : await uploadImage(values.imageUri, token(), onUnauthorized);
       const result = await api.patch<{ post: Post }>(
-        `/posts/${encodeURIComponent(postId)}`, token(), { ...values, imageUri, aspectRatio }, onUnauthorized,
+        `/posts/${encodeURIComponent(postId)}`,
+        token(),
+        {
+          ...values,
+          imageUri: image.imageUri,
+          ...(image.imageAssetId ? { imageAssetId: image.imageAssetId } : {}),
+          aspectRatio,
+          rotation,
+        },
+        onUnauthorized,
       );
       const post = asPost(result.post);
       setAppData({ ...dataRef.current, posts: dataRef.current.posts.map((item) => item.id === postId ? post : item) });
@@ -475,7 +580,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   async function updateProfile(values: ProfileValues) {
     try {
       let avatarUri = values.avatarUri;
-      if (avatarUri && !/^https?:\/\//i.test(avatarUri)) avatarUri = await uploadImage(avatarUri, token(), onUnauthorized);
+      if (avatarUri && !/^https?:\/\//i.test(avatarUri)) {
+        avatarUri = (await uploadImage(avatarUri, token(), onUnauthorized)).imageUri;
+      }
       const result = await api.patch<{ user: User }>('/users/me', token(), { ...values, avatarUri: avatarUri ?? '' }, onUnauthorized);
       const profile = asUser(result.user);
       setUsers((existing) => [...existing.filter((user) => user.id !== profile.id), profile]);
@@ -492,8 +599,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     getUser, getPost, getLikeCount, getFollowerCount,
     getActionError: () => lastActionError.current,
     retryLoad: () => setLoadAttempt((count) => count + 1),
-    startTour, finishTour, signUp, requestLogin, verifyLogin, requestPasswordReset, confirmPasswordReset, changePassword, logout,
+    startTour, finishTour, signUp, requestLogin, verifyLogin, requestPasswordReset, confirmPasswordReset, changePassword, downloadPost, logout,
     loadPosts, loadPost, loadComments, loadUser, loadUserPosts, loadSavedPosts, isFollowing,
+    inspectPhoto, loadEquipmentManufacturers, loadEquipmentCameras, loadEquipmentLenses,
     addPost, updatePost, deletePost, toggleLike, toggleSave, toggleFollow, addComment, deleteComment, updateProfile,
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

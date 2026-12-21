@@ -39,7 +39,7 @@ services:
       - "8025:8025"
 
   backend:
-    image: aperture-backend:local
+    image: aperture-backend:latest
     build:
       context: .
       dockerfile: Dockerfile
@@ -49,7 +49,7 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-aperture}:${POSTGRES_PASSWORD:-aperture_dev_password}@postgres:5432/${POSTGRES_DB:-aperture}
       JWT_ACCESS_TOKEN_SECRET: ${JWT_ACCESS_TOKEN_SECRET:-dev-only-access-token-secret-change-this-before-use-123456}
-      JWT_ACCESS_TOKEN_TTL_SECONDS: ${JWT_ACCESS_TOKEN_TTL_SECONDS:-900}
+      JWT_ACCESS_TOKEN_TTL_SECONDS: ${JWT_ACCESS_TOKEN_TTL_SECONDS:-3600}
       OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:-dev-only-otp-hmac-secret-change-this-before-use-123456}
       OTP_TTL_SECONDS: ${OTP_TTL_SECONDS:-600}
       SMTP_HOST: mailpit
@@ -59,6 +59,7 @@ services:
       S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-http://localhost:8333}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-aperture-images}
+      S3_ORIGINALS_BUCKET: ${S3_ORIGINALS_BUCKET:-aperture-originals}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-aperture-dev-access-key}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-aperture-dev-secret-key-change-this-before-use}
       IMAGE_WEBP_QUALITY: ${IMAGE_WEBP_QUALITY:-82}

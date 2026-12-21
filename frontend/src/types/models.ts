@@ -3,15 +3,55 @@
 export type SkillLevel = 'Pro' | 'Hobbyist' | 'Learner';
 
 export const CATEGORIES = [
-  'Landscape',
-  'Portrait',
-  'Street',
-  'Nature',
+  'Abstract',
+  'Aerial',
   'Architecture',
-  'Night',
+  'Astrophotography',
+  'Documentary',
+  'Event',
+  'Fashion',
+  'Fine art',
+  'Food',
+  'Landscape',
+  'Macro',
+  'Nature',
+  'Portrait',
+  'Product',
+  'Sports',
+  'Street',
+  'Travel',
+  'Underwater',
+  'Wildlife',
 ] as const;
 
-export type Category = (typeof CATEGORIES)[number];
+export type Category = (typeof CATEGORIES)[number] | 'Night';
+
+export type CameraGear = {
+  cameraMake: string;
+  cameraModel: string;
+};
+
+export type CaptureMetadata = {
+  cameraMake?: string;
+  cameraModel?: string;
+  lensMake?: string;
+  lensModel?: string;
+  lensIdNumber?: string;
+  focalLengthMm?: number;
+  apertureFNumber?: number;
+  iso?: number;
+  shutterSeconds?: number;
+};
+
+export type CatalogCamera = {
+  manufacturer: string;
+  model: string;
+};
+
+export type CatalogLens = {
+  manufacturer: string;
+  model: string;
+};
 
 export type User = {
   id: string;
@@ -22,6 +62,8 @@ export type User = {
   bio: string;
   level: SkillLevel;
   gear: string;
+  gearCameras: CameraGear[];
+  gearLenses: string[];
   followerCount: number;
   followingCount?: number;
   postCount?: number;
@@ -34,10 +76,14 @@ export type Post = {
   title: string;
   description: string;
   imageUri: string;
+  imageAssetId?: string | null;
   // width / height, so the grid can show each photo at its real shape
   aspectRatio: number;
   category: Category;
   camera: string;
+  captureMetadata?: CaptureMetadata;
+  verifiedMetadata?: CaptureMetadata;
+  rotation?: number;
   createdAt: string; // ISO date string
   // The API returns the aggregate count and this user's interaction state.
   baseLikeCount: number;

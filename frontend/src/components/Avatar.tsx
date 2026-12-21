@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
 import { User } from '@/types/models';
+import { getReachableImageUri } from '@/api/client';
 
 type AvatarProps = {
   user: User;
@@ -26,7 +27,7 @@ export default function Avatar({ user, size = 36, ring }: AvatarProps) {
       accessibilityLabel={`${user.name}'s profile photo`}
       style={[styles.circle, circle, { backgroundColor: user.avatarColor }, ring && styles.ring]}>
       {user.avatarUri ? (
-        <Image source={{ uri: user.avatarUri }} style={circle} contentFit="cover" transition={150} />
+        <Image source={{ uri: getReachableImageUri(user.avatarUri) }} style={circle} contentFit="cover" transition={150} />
       ) : (
         <Text style={[styles.initials, { fontSize: size * 0.38 }]}>{initials}</Text>
       )}

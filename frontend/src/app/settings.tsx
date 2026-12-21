@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 
 import Avatar from '@/components/Avatar';
 import Button from '@/components/Button';
+import CameraGearList from '@/components/CameraGearList';
 import ChipRow from '@/components/ChipRow';
 import TextField from '@/components/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
@@ -29,6 +30,8 @@ export default function SettingsScreen() {
     bio: currentUser.bio,
     level: currentUser.level,
     gear: currentUser.gear,
+    gearCameras: currentUser.gearCameras,
+    gearLenses: currentUser.gearLenses,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -143,13 +146,12 @@ export default function SettingsScreen() {
           />
           {errors.level ? <Text style={styles.error}>{errors.level}</Text> : null}
         </View>
-        <TextField
-          label="Gear"
-          value={values.gear}
-          onChangeText={(text) => setField('gear', text)}
-          placeholder="e.g. Pixel 9 · Fujifilm X-T30"
-          maxLength={60}
-          error={errors.gear}
+        <CameraGearList
+          cameras={values.gearCameras}
+          lenses={values.gearLenses}
+          onCamerasChange={(gearCameras) => setField('gearCameras', gearCameras)}
+          onLensesChange={(gearLenses) => setField('gearLenses', gearLenses)}
+          errors={errors}
         />
 
         <Button label="Save changes" icon="checkmark" onPress={handleSave} loading={saving} />
